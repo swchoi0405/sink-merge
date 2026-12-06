@@ -9,6 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="머지">
 <script>if(/[?&]touch=1/.test(location.search)||matchMedia("(pointer:coarse)").matches)document.documentElement.classList.add("touch")</script>
@@ -23,8 +24,13 @@
 :root{color-scheme:dark;--bg:#0e5560;--card:#0b3d45;--ink:#fffaf0;--sub:rgba(255,250,240,.72);--accent:#ffd36b;--coral:#ff6f61;--glass:rgba(255,255,255,.14);--line:rgba(255,255,255,.22)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background-color:var(--bg);background-image:radial-gradient(120% 60% at 50% 0%,rgba(255,255,255,.2) 0%,transparent 60%),radial-gradient(90% 50% at 50% 110%,rgba(0,0,0,.28) 0%,transparent 70%);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);transition:background-color .4s}
-.app{height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 10px 12px}
+html{touch-action:manipulation}
+/* 아이폰 상단: Safari 26+ 는 theme-color 를 무시하고, 위 가장자리에 닿는 고정 요소의 색으로 상태 표시줄을 칠한다.
+   그런 요소가 없으면 위쪽을 반투명하게 흐린다. 페이지 배경색과 같은 불투명 띠를 맨 위에 둬서 흐림 대신 단색이 되게 한다.
+   위쪽 흰 광채는 body 가 아닌 .app 에 둬서 상태 표시줄 영역은 단색으로 둔다. */
+.safe-top{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background-color:inherit;background-image:none;z-index:2147483000;pointer-events:none}
+body{margin:0;background-color:var(--bg);background-image:radial-gradient(90% 50% at 50% 110%,rgba(0,0,0,.28) 0%,transparent 70%);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);transition:background-color .4s}
+.app{background-image:radial-gradient(120% 60% at 50% 0%,rgba(255,255,255,.2) 0%,transparent 60%);height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 10px 12px}
 /* HUD: 360px 폭에서도 한 줄 */
 .hud{width:100%;max-width:460px;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:8px}
 .pill{display:flex;align-items:center;justify-content:center;border:0;margin:0;padding:0;color:var(--ink);background:var(--glass);box-shadow:inset 0 0 0 1.5px var(--line),0 3px 0 rgba(0,0,0,.18);cursor:pointer;font:15px Jua,sans-serif}
@@ -88,6 +94,7 @@ body{margin:0;background-color:var(--bg);background-image:radial-gradient(120% 6
 </style>
 </head>
 <body>
+<div class="safe-top" aria-hidden="true"></div>
 <div class="app">
   <header class="hud">
     <button class="pill" id="menu" type="button" aria-haspopup="dialog" aria-label="테마 바꾸기"><canvas id="ticon" width="76" height="76"></canvas><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -112,6 +119,7 @@ body{margin:0;background-color:var(--bg);background-image:radial-gradient(120% 6
 <script src="vendor/matter.min.js"></script>
 <script src="src/data.js"></script>
 <script src="src/game.js"></script>
+<script src="src/mobile-fixes.js"></script>
 <div class="tip" id="insttip" hidden role="dialog" aria-label="홈 화면에 추가하는 방법">Safari 아래쪽 <b>공유 버튼</b>을 누르고<br><b>홈 화면에 추가</b>를 고르면 앱처럼 설치돼요.<br><small>(눌러서 닫기)</small></div>
 <script src="src/install.js"></script>
 </body>

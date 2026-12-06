@@ -2,7 +2,7 @@
 // 오프라인일 때만 저장해 둔 사본을 쓴다. 이 앱 접두사(PREFIX) 캐시만 정리한다.
 const PREFIX = 'sink-merge-';
 const CACHE = PREFIX + 'v1';
-const CORE = ['./', 'index.html', 'src/data.js', 'src/game.js', 'src/install.js', 'vendor/matter.min.js',
+const CORE = ['./', 'index.html', 'src/data.js', 'src/game.js', 'src/install.js', 'src/mobile-fixes.js', 'vendor/matter.min.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

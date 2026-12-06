@@ -129,7 +129,8 @@ const onPairs=e=>{for(const p of e.pairs){const a=p.bodyA,b=p.bodyB;if(a.tier!==
 Events.on(engine,'collisionStart',onPairs);Events.on(engine,'collisionActive',onPairs);
 
 /* ---------- 게임 상태 ---------- */
-let score=0,best=0,over=false,hold=null,next=0,maxTier=0,dropLock=0,dangerT=0,fx=[],started=false;
+let score=0,best=0,over=false,hold=null,next=0,maxTier=0,dropLock=0,dangerT=0,fx=[],started=false,queued=null;
+const QUEUE_MS=150; // 투하 잠금이 이만큼 남았을 때 누른 탭은 버리지 않고 잠금이 풀리면 바로 떨어뜨림
 try{best=+localStorage.getItem('sinkrise-best')||0}catch(e){}
 $('best').textContent=best;
 // 나오는 순서 규칙: 첫 공은 늘 가장 작은 단계, 다음 공은 바로 전 공보다 최대 한 단계만 클 수 있다 (1→3 같은 건너뛰기 없음)
@@ -137,7 +138,7 @@ let lastSpawn=-1,seenMax=0;
 function rollTier(){const cap=Math.min(DIFF.weights.length-1,Math.max(DIFF.minCap,maxTier),lastSpawn+1);const w=DIFF.weights.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;let r=w.length-1;for(let i=0;i<w.length;i++){if((x-=w[i])<0){r=i;break}}lastSpawn=r;return r}
 let aimX=W/2;
 function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);next=rollTier();drawNext()}
-function reset(){for(const b of balls)Composite.remove(world,b);balls=[];score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
+function reset(){for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
 function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump')}
 /* ---------- 소리: Web Audio로 즉석 합성한 오리지널 BGM + 효과음 ---------- */
 let ac=null,master=null,dsend=null,soundOn=true,nextT=0,beat=0;
@@ -213,7 +214,7 @@ function sfxMerge(t){if(!ac||!soundOn||ac.state!=='running')return;(SFX[themeId]
 function sfxDrop(t){if(!ac||!soundOn||ac.state!=='running')return;(SFX[themeId]||SFX.sea).drop(ac.currentTime,Math.pow(2,-(t||0)/14))}
 function setSound(on){soundOn=on;try{localStorage.setItem('merge-sound',on?'on':'off')}catch(e){}$('snd').setAttribute('aria-label',on?'소리 켜짐':'소리 꺼짐');$('snd').setAttribute('aria-pressed',on);
  if(on)audioStart();else if(ac)ac.suspend()}
-function drop(){if(over||!hold||dropLock>0)return;const r=T[hold.t].r;const x=Math.max(r+2,Math.min(W-r-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
+function drop(){if(over)return;if(!hold||dropLock>0){if(dropLock>0&&dropLock<=QUEUE_MS)queued=aimX;return}queued=null;const r=T[hold.t].r;const x=Math.max(r+2,Math.min(W-r-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
  if(!started){started=true;$('hint').style.opacity=0}}
 function burst(x,y,t){const c=T[t].c;for(let i=0;i<14;i++){const a=Math.random()*7,s=1+Math.random()*3;fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,l:1,r:2+Math.random()*4,c})}fx.push({x,y,ring:T[t].r,l:1,c:'#fff'})}
 function popText(x,y,p){fx.push({x,y:y-10,txt:'+'+p,l:1})}
@@ -228,7 +229,7 @@ function saveBest(){if(score>best){best=score;try{localStorage.setItem('sinkrise
 function endGame(){over=true;saveBest();$('best').textContent=best;$('fs').textContent=score;$('fb').textContent=score>=best&&score>0?'새 최고 기록!':'최고 '+best;$('ov').classList.add('on');$('again').focus()}
 const STEP=1000/60;
 function step(){if(!over){simT+=STEP;Engine.update(engine,STEP);processMerges();
- if(dropLock>0&&(dropLock-=STEP)<=0&&!hold)newHold();
+ if(dropLock>0&&(dropLock-=STEP)<=0&&!hold){newHold();if(queued!==null){const a=aimX;aimX=queued;drop();aimX=a}}
  let danger=false;for(const b of balls){if(simT-b.born>1500&&b.position.y-T[b.tier].r<DANGER){danger=true;break}}
  dangerT=danger?dangerT+STEP:Math.max(0,dangerT-STEP*2);if(dangerT>DIFF.dangerMs)endGame()}
  for(const b of balls)if(b.pop>0)b.pop=Math.max(0,b.pop-.06);
@@ -295,13 +296,13 @@ function draw(now){ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
 function fit(){const st=$('stage');const aw=st.clientWidth-4,ah=st.clientHeight-4;let w=Math.min(aw,460,ah*W/H);scale=w/W;dpr=window.devicePixelRatio||1;cv.style.width=w+'px';cv.style.height=w*H/W+'px';$('tank').style.width=w+'px';$('tank').style.height=w*H/W+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(w*H/W*dpr)}
 const ro=new ResizeObserver(fit);ro.observe($('stage'));
 const toX=e=>{const rc=cv.getBoundingClientRect();return(e.clientX-rc.left)/rc.width*W};
-let down=false;
+let down=false,pid=null; // 첫 손가락(pointerId)만 조준·투하. 두 번째 손가락은 무시
 addEventListener('pointerdown',audioStart);addEventListener('keydown',audioStart);
 $('snd').addEventListener('click',()=>setSound(!soundOn));
-cv.addEventListener('pointerdown',e=>{down=true;aimX=toX(e);cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')aimX=toX(e)});
-cv.addEventListener('pointerup',e=>{if(down){aimX=toX(e);down=false;drop()}});
-cv.addEventListener('pointercancel',()=>down=false);
+cv.addEventListener('pointerdown',e=>{if(down)return;down=true;pid=e.pointerId;aimX=toX(e);cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(down?e.pointerId===pid:e.pointerType==='mouse')aimX=toX(e)});
+cv.addEventListener('pointerup',e=>{if(down&&e.pointerId===pid){aimX=toX(e);down=false;pid=null;drop()}});
+cv.addEventListener('pointercancel',e=>{if(e.pointerId===pid){down=false;pid=null}});
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft')aimX-=14;else if(e.key==='ArrowRight')aimX+=14;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(W,aimX))});
 $('again').addEventListener('click',reset);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveBest();if(ac&&ac.state==='running')ac.suspend()}else if(soundOn&&ac)audioStart()});
