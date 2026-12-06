@@ -7,10 +7,11 @@ after(closeBrowser);
 const opt = { skip: !hasGame && 'GAME_FILE 없음' };
 
 async function fillToTop(page) {
-  // 위험선 위까지 같은 단계가 아닌 공을 쌓는다
+  // 위험선을 완전히 넘은 곳(몸 전체가 선 위)에 공 하나를 고정한다. 쌓아 올리는 방식은 같은 단계끼리 합쳐져 아이템 크기에 따라
+  // 결과가 달라져서(크기를 바꿀 때마다 깨짐) 고정 공으로 바꿨다. 쌓여서 넘치는 흐름은 tests/danger.test.mjs 와 soak 가 본다.
   await page.evaluate(() => { const g = window.__game; g.reset();
-    let t = 0; for (let y = 520; y > -200; y -= 40) for (let x = 30; x < 400; x += 60) { g.makeBall([3, 4][t++ % 2], x, y); } });
-  // 넘칠 때까지 최대 20초(시뮬레이션) 진행
+    const b = g.makeBall(5, 210, g.DANGER - g.T[5].r * 1.6); Matter.Body.setStatic(b, true); });
+  // 유예 시간(투하 직후 1.5초 + 위험 1.2~2.2초) 뒤 게임오버. 최대 20초(시뮬레이션) 진행
   return page.evaluate(() => { const g = window.__game; for (let i = 0; i < 60 * 20 && !g.over; i++) g.step(); return g.over; });
 }
 
