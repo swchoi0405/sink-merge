@@ -138,7 +138,7 @@ let lastSpawn=-1,seenMax=0;
 function rollTier(){const cap=Math.min(DIFF.weights.length-1,Math.max(DIFF.minCap,maxTier),lastSpawn+1);const w=DIFF.weights.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;let r=w.length-1;for(let i=0;i<w.length;i++){if((x-=w[i])<0){r=i;break}}lastSpawn=r;return r}
 let aimX=W/2;
 function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);markSeen(hold.t);next=rollTier();drawNext()}
-function reset(){bestAtStart=best;for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
+function reset(){bestAtStart=best;seen=Object.create(null);for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
 function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump')}
 /* ---------- 소리: Web Audio로 즉석 합성한 오리지널 BGM + 효과음 ---------- */
 let ac=null,master=null,dsend=null,soundOn=true,nextT=0,beat=0;
@@ -312,10 +312,10 @@ addEventListener('pagehide',saveBest);
 function mini(c,t,size,mood){const g=c.getContext('2d');const s=c.width;g.clearRect(0,0,s,s);g.save();g.translate(s/2,s/2);ball(g,t,size,1,0,mood);g.restore()}
 function drawNext(){mini($('nx'),next,38)}
 // 진화 사슬: 아직 나오거나 만들어지지 않은 단계는 실루엣으로 숨긴다
-// 테마마다 따로 기억하는 '만들어 본 가장 큰 단계'. 다른 테마에서 깬 단계가 여기서 보이지 않게
-let seen=Object.create(null);try{const o=JSON.parse(localStorage.getItem('merge-seen'));if(o&&typeof o==='object')for(const k of Object.keys(o))if(Object.prototype.hasOwnProperty.call(THEMES,k)&&Number.isInteger(o[k]))seen[k]=o[k]}catch(e){}
+// 이번 판에서 테마마다 나왔던 가장 큰 단계. 다른 테마에서 깬 단계는 보이지 않고, 새 판(다시 하기, 새로고침)이면 모두 처음부터
+let seen=Object.create(null);try{localStorage.removeItem('merge-seen')}catch(e){} // 예전 버전이 남긴 저장값 정리
 const seenTier=()=>seen[themeId]??-1;
-function markSeen(t){if(seenTier()>=t)return;seen[themeId]=t;try{localStorage.setItem('merge-seen',JSON.stringify(seen))}catch(e){}}
+function markSeen(t){if(seenTier()<t)seen[themeId]=t}
 let chainKey='';
 function drawChain(){const reach=seenTier();chainKey=themeId+reach+'/'+maxTier;
  if(!$('chain').children.length)$('chain').innerHTML=T.map(()=>`<canvas width="64" height="64"></canvas>`).join('');
@@ -330,11 +330,15 @@ function sheetCard(c,id){const g=c.getContext('2d'),w=c.width,h=c.height;g.clear
  withTheme(id,()=>{for(const[t,x,y,s]of[[2,.2,.66,30],[5,.5,.55,44],[8,.82,.62,36]]){g.save();g.translate(x*w,y*h);ball(g,t,s,1,0,t===5?'happy':'');g.restore()}})}
 function setTheme(id){if(!Object.prototype.hasOwnProperty.call(THEMES,id))id='sea';themeId=id;th=THEMES[id];T.forEach((d,i)=>{d.n=th.tiers[i][0];d.c=th.tiers[i][1]});
  $('ttl').textContent=th.title;$('ovt').textContent=th.over;document.body.style.backgroundColor=th.bg.page;document.documentElement.style.setProperty('--bg',th.bg.page);document.documentElement.style.setProperty('--card',th.bg.card);
- $('menu').setAttribute('aria-label','테마 바꾸기, 지금 '+th.label);
+ $('menu').setAttribute('aria-label','메뉴: 다시 시작, 테마 바꾸기 (지금 '+th.label+')');
  for(const b of $('themes').children)b.setAttribute('aria-pressed',b.dataset.t===id);drawChain();drawNext();mini($('ticon'),6,30,'happy');VIG=null;try{localStorage.setItem('merge-theme',id)}catch(e){}}
 $('themes').innerHTML=Object.entries(THEMES).map(([k,v])=>`<button class="tcard" type="button" data-t="${k}" aria-pressed="false"><canvas width="240" height="138"></canvas>${v.label}<small>${v.title}</small></button>`).join('');
 function buildSheet(){for(const b of $('themes').children)sheetCard(b.querySelector('canvas'),b.dataset.t)}
-function openSheet(on){paused=on;$('sheet').classList.toggle('on',on);if(on){buildSheet();($('themes').querySelector('[aria-pressed=true]')||$('themes').firstChild).focus()}else $('menu').focus()}
+// 게임 도중 다시 시작: 실수로 눌리지 않게 한 번 더 눌러야 시작 (3초 안에)
+let askT=0;
+function restartAsk(on){clearTimeout(askT);$('restart').classList.toggle('ask',on);$('restartT').textContent=on?'한 번 더 누르면 처음부터':'다시 시작';if(on)askT=setTimeout(()=>restartAsk(false),3000)}
+$('restart').addEventListener('click',()=>{if(!$('restart').classList.contains('ask')){restartAsk(true);return}restartAsk(false);saveBest();$('best').textContent=best;reset();openSheet(false)});
+function openSheet(on){paused=on;$('sheet').classList.toggle('on',on);if(!on)restartAsk(false);if(on){buildSheet();($('themes').querySelector('[aria-pressed=true]')||$('themes').firstChild).focus()}else $('menu').focus()}
 $('menu').addEventListener('click',()=>openSheet(true));
 $('sheet').addEventListener('click',e=>{const b=e.target.closest('.tcard');if(b){setTheme(b.dataset.t);openSheet(false)}else if(e.target===$('sheet'))openSheet(false)});
 addEventListener('keydown',e=>{if(!$('sheet').classList.contains('on'))return;
