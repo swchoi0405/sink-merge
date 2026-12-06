@@ -88,7 +88,8 @@ body{margin:0;background-color:var(--bg);background-image:radial-gradient(90% 50
 .panel h3{margin:0 0 10px;font:18px Jua,sans-serif;text-align:center}
 .panel{max-height:100%;overflow-y:auto}
 button{-webkit-tap-highlight-color:transparent}
-@media (max-height:520px) and (orientation:portrait){.panel{padding-top:6px}.panel h3{display:none}.tcard canvas{display:none}.tcard{padding:8px 4px}}
+@media (max-height:520px) and (orientation:portrait){.panel{padding-top:6px}.panel h3{display:none}.tcard canvas{display:none}.tcard.locked canvas{filter:grayscale(.8) brightness(.9)!important;opacity:.5!important}.tcard.locked{color:#9a9aa5}.tcard .lockhint{font-style:normal;font-size:10px;line-height:1.25;color:#8a8a96;padding:0 4px;text-align:center}
+.tcard{padding:8px 4px}}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .tcard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 10px;margin:0;border:0;border-radius:18px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px transparent;color:var(--ink);cursor:pointer;font:15px Jua,sans-serif;min-height:44px}
 .tcard canvas{width:100%;max-width:120px;aspect-ratio:2/1.15;border-radius:12px}
@@ -129,6 +130,12 @@ html.standalone .app{padding-top:36px}
       <p>이번 점수</p><b id="fs">0</b>
       <p id="fb"></p>
       <button class="cta" id="again" type="button">다시 하기</button>
+    </div></div>
+    <div class="ov" id="clear" role="dialog" aria-labelledby="clt"><div class="card">
+      <h2 id="clt">테마 깼다!</h2>
+      <p id="cln"></p>
+      <button class="cta" id="clgo" type="button">다음 테마 하기</button>
+      <button class="cta" id="clstay" type="button">이어서 하기</button>
     </div></div></div>
   </div>
   <div class="chain" id="chain" aria-label="진화 순서"></div>

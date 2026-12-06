@@ -186,7 +186,25 @@ function rollTier(){const W=(THEME_RULES[themeId]||{}).w||DIFF.weights;const cap
 let aimX=W/2;
 function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);markSeen(hold.t);next=rollTier();drawNext()}
 function reset(){bestAtStart=best;seen=Object.create(null);for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
-function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump')}
+function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump');checkClear()}
+/* ---------- 테마 진행 (잠금·깨기) ---------- */
+// 저장: 'merge-unlocked' 열린 테마 목록, 'merge-cleared' 깬 테마 목록 (JSON 배열)
+const loadList=(k,def)=>{try{const v=JSON.parse(localStorage.getItem(k));if(Array.isArray(v))return v.filter(x=>PROGRESS.order.includes(x))}catch(e){}return def};
+let unlocked=loadList('merge-unlocked',[PROGRESS.order[0]]),cleared=loadList('merge-cleared',[]);
+if(!unlocked.includes(PROGRESS.order[0]))unlocked.unshift(PROGRESS.order[0]);
+function saveProgress(){try{localStorage.setItem('merge-unlocked',JSON.stringify(unlocked));localStorage.setItem('merge-cleared',JSON.stringify(cleared))}catch(e){}}
+function isUnlocked(id){return unlocked.includes(id)}
+function unlockedList(){return unlocked.slice()}
+function nextOf(id){const i=PROGRESS.order.indexOf(id);return i>=0&&i<PROGRESS.order.length-1?PROGRESS.order[i+1]:null}
+function nextLocked(){return PROGRESS.order.find(id=>!unlocked.includes(id))||null}
+// 잠긴 테마의 열리는 조건 문구 (바로 앞 테마 기준)
+function unlockHint(id){const i=PROGRESS.order.indexOf(id);if(i<=0)return'';const p=PROGRESS.order[i-1],P=THEMES[p];return`${P.label} 테마에서 ${P.tiers[PROGRESS.goalTier][0]} 만들기 또는 ${PROGRESS.target[p].toLocaleString()}점`}
+function checkClear(){if(over||cleared.includes(themeId))return;if(maxTier<PROGRESS.goalTier&&score<(PROGRESS.target[themeId]||Infinity))return;
+ cleared.push(themeId);const nx=nextOf(themeId);if(nx&&!unlocked.includes(nx))unlocked.push(nx);saveProgress();
+ showClear(themeId,nx);if($('sheet').classList.contains('on'))buildSheet();try{dispatchEvent(new CustomEvent('theme-cleared',{detail:{cleared:themeId,next:nx}}))}catch(e){}}
+// 기본 축하 화면 (꾸미기는 UI 쪽). 게임은 멈추지 않고 이어서 할 수 있다
+function showClear(id,nx){const el=$('clear');if(!el)return;$('clt').textContent=`${THEMES[id].label} 테마 깼다!`;
+ $('cln').textContent=nx?`${THEMES[nx].label} 테마가 열렸어요`:'모든 테마를 깼어요!';$('clgo').hidden=!nx;$('clgo').dataset.t=nx||'';el.classList.add('on')}
 /* ---------- 소리: Web Audio로 즉석 합성한 오리지널 BGM + 효과음 ---------- */
 let ac=null,master=null,dsend=null,soundOn=true,nextT=0,beat=0;
 try{soundOn=localStorage.getItem('merge-sound')!=='off'}catch(e){}
@@ -383,7 +401,10 @@ function setTheme(id){if(!Object.prototype.hasOwnProperty.call(THEMES,id))id='se
  $('menu').setAttribute('aria-label','테마 바꾸기, 지금 '+th.label);
  for(const b of $('themes').children)b.setAttribute('aria-pressed',b.dataset.t===id);drawChain();drawNext();mini($('ticon'),6,30,'happy');VIG=null;try{localStorage.setItem('merge-theme',id)}catch(e){}}
 $('themes').innerHTML=Object.entries(THEMES).map(([k,v])=>`<button class="tcard" type="button" data-t="${k}" aria-pressed="false"><canvas width="240" height="138"></canvas>${v.label}<small>${v.title}</small></button>`).join('');
-function buildSheet(){for(const b of $('themes').children)sheetCard(b.querySelector('canvas'),b.dataset.t)}
+function buildSheet(){for(const b of $('themes').children){sheetCard(b.querySelector('canvas'),b.dataset.t);
+ // 잠긴 테마: 흐리게 + 열리는 조건 (기본 표시, 꾸미기는 UI 쪽)
+ const lk=!isUnlocked(b.dataset.t);b.classList.toggle('locked',lk);b.setAttribute('aria-disabled',lk);let h=b.querySelector('.lockhint');
+ if(lk){if(!h){h=document.createElement('em');h.className='lockhint';b.appendChild(h)}h.textContent='🔒 '+unlockHint(b.dataset.t)}else if(h)h.remove()}}
 // 게임 도중 다시 시작: 실수로 눌리지 않게 한 번 더 눌러야 시작 (3초 안에)
 let askT=0;
 function restartAsk(on){clearTimeout(askT);$('restart').classList.toggle('ask',on);$('askTip').hidden=!on;$('restart').setAttribute('aria-label',on?'한 번 더 누르면 처음부터':'다시 시작');if(on)askT=setTimeout(()=>restartAsk(false),3000)}
@@ -391,7 +412,7 @@ $('restart').addEventListener('click',()=>{if(!$('restart').classList.contains('
 function openSheet(on){paused=on;$('sheet').classList.toggle('on',on);if(on){buildSheet();($('themes').querySelector('[aria-pressed=true]')||$('themes').firstChild).focus()}else if(lastKey)$('menu').focus();else document.activeElement?.blur?.()} // 손가락으로 닫으면 메뉴 버튼에 포커스 테두리를 남기지 않음
 let lastKey=false;addEventListener('keydown',()=>lastKey=true,true);addEventListener('pointerdown',()=>lastKey=false,true);
 $('menu').addEventListener('click',()=>openSheet(true));
-$('sheet').addEventListener('click',e=>{const b=e.target.closest('.tcard');if(b){setTheme(b.dataset.t);openSheet(false)}else if(e.target===$('sheet'))openSheet(false)});
+$('sheet').addEventListener('click',e=>{const b=e.target.closest('.tcard');if(b){if(!isUnlocked(b.dataset.t))return; /* 잠긴 테마: 고르지 않음 (안내 표시는 UI 쪽) */setTheme(b.dataset.t);openSheet(false)}else if(e.target===$('sheet'))openSheet(false)});
 addEventListener('keydown',e=>{if(!$('sheet').classList.contains('on'))return;
  if(e.key==='Escape'){openSheet(false);return}
  if(e.key==='Tab'){// 포커스를 창 안에 가둔다
@@ -399,7 +420,10 @@ addEventListener('keydown',e=>{if(!$('sheet').classList.contains('on'))return;
   const i=f.indexOf(document.activeElement);e.preventDefault();f[(i<0?0:i+(e.shiftKey?-1:1)+f.length)%f.length].focus()}});
 let last=performance.now(),acc=0;
 function frame(now){acc+=Math.min(now-last,100);last=now;while(acc>=STEP){step();acc-=STEP}draw(now);requestAnimationFrame(frame)}
-let saved='sea';try{saved=localStorage.getItem('merge-theme')||'sea'}catch(e){}
+let saved=PROGRESS.order[0];try{saved=localStorage.getItem('merge-theme')||saved}catch(e){}
+if(!isUnlocked(saved))saved=PROGRESS.order[0]; // 저장된 테마가 잠겨 있으면 첫 테마로
 fit();reset();setTheme(saved);buildSheet();setSound(soundOn);requestAnimationFrame(frame);
-window.__game={T,setTheme,renderOffline,drop,setAim:x=>aimX=x,get hold(){return hold},reset,get balls(){return balls},makeBall,get score(){return score},get maxTier(){return maxTier},get over(){return over},step,engine};
+window.__game={T,setTheme,isUnlocked,unlockedList,nextLocked,unlockHint,get cleared(){return cleared.slice()},renderOffline,drop,setAim:x=>aimX=x,get hold(){return hold},reset,get balls(){return balls},makeBall,get score(){return score},get maxTier(){return maxTier},get over(){return over},step,engine,addScore};
+$('clgo')?.addEventListener('click',e=>{const t=e.currentTarget.dataset.t;$('clear').classList.remove('on');if(t){setTheme(t);reset()}});
+$('clstay')?.addEventListener('click',()=>$('clear').classList.remove('on'));
 }

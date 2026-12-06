@@ -87,7 +87,8 @@ test('홈 화면 앱(?standalone=1 로 흉내): 머리글 위에 시스템 흐�
 });
 
 test('테마를 손가락으로 고르고 닫으면 메뉴 버튼에 포커스 테두리가 남지 않고, 키보드 Escape 면 메뉴로 돌아간다', opt, async () => {
-  const g = await openGame({ viewport: { width: 402, height: 874 }, touch: true });
+  // 테마 잠금이 생겨서 모든 테마를 연 상태로 확인 (포커스 동작만 보는 테스트)
+  const g = await openGame({ viewport: { width: 402, height: 874 }, touch: true, storage: { 'merge-unlocked': JSON.stringify(['ball', 'sea', 'bread', 'cloud', 'fruit', 'star']) } });
   await g.page.tap('#menu');
   await g.page.locator('#themes button').nth(1).tap();
   assert.notEqual(await g.page.evaluate(() => document.activeElement.id), 'menu');
