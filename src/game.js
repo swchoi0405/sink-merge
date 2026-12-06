@@ -129,13 +129,14 @@ const onPairs=e=>{for(const p of e.pairs){const a=p.bodyA,b=p.bodyB;if(a.tier!==
 Events.on(engine,'collisionStart',onPairs);Events.on(engine,'collisionActive',onPairs);
 
 /* ---------- 게임 상태 ---------- */
-let score=0,best=0,over=false,hold=null,next=0,maxTier=0,dropLock=0,dangerT=0,fx=[],started=false;
+let score=0,best=0,over=false,hold=null,next=0,maxTier=0,dropLock=0,dangerT=0,fx=[],started=false,queued=null;
+const QUEUE_MS=150; // 투하 잠금이 이만큼 남았을 때 누른 탭은 버리지 않고 잠금이 풀리면 바로 떨어뜨림
 try{best=+localStorage.getItem('sinkrise-best')||0}catch(e){}
 $('best').textContent=best;
 function rollTier(){const cap=Math.min(DIFF.weights.length-1,Math.max(DIFF.minCap,maxTier));const w=DIFF.weights.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;for(let i=0;i<w.length;i++){if((x-=w[i])<0)return i}return 0}
 let aimX=W/2;
 function newHold(){hold={t:next};next=rollTier();drawNext()}
-function reset(){for(const b of balls)Composite.remove(world,b);balls=[];score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;next=rollTier();newHold();$('ov').classList.remove('on')}
+function reset(){for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;next=rollTier();newHold();$('ov').classList.remove('on')}
 function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump')}
 /* ---------- 소리: Web Audio로 즉석 합성한 오리지널 BGM + 효과음 ---------- */
 let ac=null,master=null,dsend=null,soundOn=true,nextT=0,beat=0;
@@ -211,7 +212,7 @@ function sfxMerge(t){if(!ac||!soundOn||ac.state!=='running')return;(SFX[themeId]
 function sfxDrop(t){if(!ac||!soundOn||ac.state!=='running')return;(SFX[themeId]||SFX.sea).drop(ac.currentTime,Math.pow(2,-(t||0)/14))}
 function setSound(on){soundOn=on;try{localStorage.setItem('merge-sound',on?'on':'off')}catch(e){}$('snd').setAttribute('aria-label',on?'소리 켜짐':'소리 꺼짐');$('snd').setAttribute('aria-pressed',on);
  if(on)audioStart();else if(ac)ac.suspend()}
-function drop(){if(over||!hold||dropLock>0)return;const r=T[hold.t].r;const x=Math.max(r+2,Math.min(W-r-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
+function drop(){if(over)return;if(!hold||dropLock>0){if(dropLock>0&&dropLock<=QUEUE_MS)queued=aimX;return}queued=null;const r=T[hold.t].r;const x=Math.max(r+2,Math.min(W-r-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
  if(!started){started=true;$('hint').style.opacity=0}}
 function burst(x,y,t){const c=T[t].c;for(let i=0;i<14;i++){const a=Math.random()*7,s=1+Math.random()*3;fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,l:1,r:2+Math.random()*4,c})}fx.push({x,y,ring:T[t].r,l:1,c:'#fff'})}
 function popText(x,y,p){fx.push({x,y:y-10,txt:'+'+p,l:1})}
@@ -226,7 +227,7 @@ function saveBest(){if(score>best){best=score;try{localStorage.setItem('sinkrise
 function endGame(){over=true;saveBest();$('best').textContent=best;$('fs').textContent=score;$('fb').textContent=score>=best&&score>0?'새 최고 기록!':'최고 '+best;$('ov').classList.add('on');$('again').focus()}
 const STEP=1000/60;
 function step(){if(!over){simT+=STEP;Engine.update(engine,STEP);processMerges();
- if(dropLock>0&&(dropLock-=STEP)<=0&&!hold)newHold();
+ if(dropLock>0&&(dropLock-=STEP)<=0&&!hold){newHold();if(queued!==null){const a=aimX;aimX=queued;drop();aimX=a}}
  let danger=false;for(const b of balls){if(simT-b.born>1500&&b.position.y-T[b.tier].r<DANGER){danger=true;break}}
  dangerT=danger?dangerT+STEP:Math.max(0,dangerT-STEP*2);if(dangerT>DIFF.dangerMs)endGame()}
  for(const b of balls)if(b.pop>0)b.pop=Math.max(0,b.pop-.06);
