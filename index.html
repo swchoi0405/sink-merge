@@ -78,6 +78,15 @@ body{margin:0;background-color:var(--bg);background-image:radial-gradient(90% 50
 .cta{font:20px Jua,sans-serif;min-height:52px;padding:0 30px;margin-top:14px;border:0;border-radius:999px;background:var(--coral);color:#fff;box-shadow:0 5px 0 #b8443a;cursor:pointer}
 .cta:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .cta:active{transform:translateY(3px);box-shadow:0 2px 0 #b8443a}
+.egg{position:absolute;left:50%;top:5%;z-index:6;transform:translate(-50%,-10px) scale(.6);opacity:0;pointer-events:none;text-align:center;min-width:210px;max-width:90%;padding:10px 18px 12px;border-radius:22px;background:linear-gradient(#ffe38a,#ffc04d);color:#6b3a00;box-shadow:0 6px 0 #c98a1d,0 14px 26px rgba(0,0,0,.3)}
+.egg b{display:block;font:24px/1.1 Jua,sans-serif}
+.egg span{display:block;font:14px/1.3 Jua,sans-serif;margin-top:3px}
+.egg #eggl{font-size:12px;opacity:.85}
+.egg.on{animation:eggpop 3.5s both}
+@keyframes eggpop{0%{opacity:0;transform:translate(-50%,-10px) scale(.6)}8%{opacity:1;transform:translate(-50%,0) scale(1.1)}14%{transform:translate(-50%,0) scale(1)}88%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-14px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){.egg.on{animation:eggfade 3.5s both}@keyframes eggfade{0%,100%{opacity:0}10%,88%{opacity:1}}.egg{transform:translate(-50%,0)}}
+.tcard{position:relative}
+.eggb{position:absolute;top:6px;right:6px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#ffc04d;color:#6b3a00;font:normal 13px/1 sans-serif;box-shadow:0 2px 0 #c98a1d}
 .hint{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:14px;background:rgba(0,0,0,.4);padding:7px 14px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
 /* 테마 바텀시트 */
 .sheet{position:fixed;inset:0;z-index:5;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
@@ -124,6 +133,7 @@ html.standalone .app{padding-top:36px}
   </header>
   <div class="stage" id="stage">
     <div class="tank" id="tank"><canvas id="c"></canvas>
+    <div class="egg" id="egg" role="status" aria-live="polite"><b>히든 미션 성공!</b><span id="eggn"></span><span id="eggl"></span></div>
     <div class="hint" id="hint">좌우로 끌고, 손을 떼면 떨어져요</div>
     <div class="ov" id="ov"><div class="card" id="card">
       <h2 id="ovt">수조가 넘쳤어요</h2>

@@ -185,7 +185,7 @@ let lastSpawn=-1,seenMax=0;
 function rollTier(){const W=(THEME_RULES[themeId]||{}).w||DIFF.weights;const cap=Math.min(W.length-1,Math.max(DIFF.minCap,maxTier),lastSpawn+1);const w=W.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;let r=w.length-1;for(let i=0;i<w.length;i++){if((x-=w[i])<0){r=i;break}}lastSpawn=r;return r}
 let aimX=W/2;
 function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);markSeen(hold.t);next=rollTier();drawNext()}
-function reset(){bestAtStart=best;seen=Object.create(null);for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
+function reset(){bestAtStart=best;seen=Object.create(null);for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on');{const e=$('egg');if(e)e.classList.remove('on')}}
 function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump');checkClear()}
 /* ---------- 테마 진행 (잠금·깨기) ---------- */
 // 저장: 'merge-unlocked' 열린 테마 목록, 'merge-cleared' 깬 테마 목록 (JSON 배열)
@@ -281,12 +281,47 @@ function setSound(on){soundOn=on;try{localStorage.setItem('merge-sound',on?'on':
  if(on)audioStart();else if(ac)ac.suspend()}
 function drop(){if(over||paused)return;if(!hold||dropLock>0){if(dropLock>0&&dropLock<=QUEUE_MS)queued=aimX;return}queued=null;const hw=SHAPES[themeId][hold.t].hw*T[hold.t].r;const x=Math.max(hw+2,Math.min(W-hw-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
  if(!started){started=true;$('hint').style.opacity=0}}
+function drawConf(p){const r=p.r*(.5+p.l*.5);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot||0);ctx.fillStyle=p.c;ctx.strokeStyle=p.c;ctx.beginPath();
+ if(p.sh==='star'){for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q)}ctx.closePath();ctx.fill()}
+ else if(p.sh==='heart'){ctx.moveTo(0,r*.8);ctx.bezierCurveTo(-r*1.4,-r*.1,-r*.6,-r*1.1,0,-r*.4);ctx.bezierCurveTo(r*.6,-r*1.1,r*1.4,-r*.1,0,r*.8);ctx.fill()}
+ else if(p.sh==='drop'){ctx.moveTo(0,-r);ctx.quadraticCurveTo(r*.9,r*.2,0,r);ctx.quadraticCurveTo(-r*.9,r*.2,0,-r);ctx.fill()}
+ else if(p.sh==='bub'){ctx.lineWidth=2;ctx.arc(0,0,r,0,7);ctx.stroke()}
+ else{ctx.arc(0,0,r,0,7);ctx.fill()}
+ ctx.restore()}
 function burst(x,y,t){const c=T[t].c;for(let i=0;i<14;i++){const a=Math.random()*7,s=1+Math.random()*3;fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,l:1,r:2+Math.random()*4,c})}fx.push({x,y,ring:T[t].r,l:1,c:'#fff'})}
 function popText(x,y,p){fx.push({x,y:y-10,txt:'+'+p,l:1})}
+/* ---------- 히든 미션: 마지막(11번째) 단계 두 개를 합치면 테마마다 작은 축하 ---------- */
+// 저장: 'merge-egg' {테마: 1}. 한 번 찾으면 테마 카드에 ★ 배지. 점수·테마 깨기와는 따로 (점수는 원래대로 +200)
+let eggs={};try{const o=JSON.parse(localStorage.getItem('merge-egg'));if(o&&typeof o==='object')for(const k of PROGRESS.order)if(o[k]===1)eggs[k]=1}catch(e){}
+const EGG={
+ ball:{name:'통통 대폭발',col:['#ff6b8a','#ffd166','#7fc8ff','#9be3c9'],sh:'dot'},
+ sea:{name:'고래의 노래',col:['#d6f5ff','#9fd2ff','#b4fbe9','#ffffff'],sh:'bub',g:-.07},
+ bread:{name:'갓 구운 빵 파티',col:['#f4c27a','#e8a35a','#fff3d6','#c8743f'],sh:'dot'},
+ cloud:{name:'무지개 소나기',col:['#ff8a8a','#ffc56b','#fff08a','#8fe0a0','#8ac4ff','#c9a0ff'],sh:'drop',g:.16},
+ fruit:{name:'과일 파티',col:['#ff6b8a','#ffa94d','#a3d977','#c084fc'],sh:'heart'},
+ star:{name:'작은 초신성',col:['#ffe38a','#bfe3ff','#ffd0f0','#ffffff'],sh:'star',g:.02}};
+function hiddenMission(x,y){const E=EGG[themeId];if(!E)return;const first=!eggs[themeId];
+ if(first){eggs[themeId]=1;try{localStorage.setItem('merge-egg',JSON.stringify(eggs))}catch(e){}if($('sheet').classList.contains('on'))buildSheet()}
+ for(let i=0;i<46;i++){const a=Math.random()*Math.PI*2,sp=2+Math.random()*5.5;fx.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,g:E.g===undefined?.12:E.g,l:1,d:.011+Math.random()*.008,r:6+Math.random()*7,c:E.col[i%E.col.length],sh:E.sh,rot:Math.random()*6,vr:(Math.random()-.5)*.3})}
+ fx.push({x,y,ring:T[T.length-1].r,l:1,c:'#fff'},{flash:1,x:0,y:0,vx:0,vy:0,l:1,d:.05});
+ sfxEgg();showEgg(E,first);
+ try{dispatchEvent(new CustomEvent('hidden-mission',{detail:{theme:themeId,first}}))}catch(e){}}
+let eggTimer=0;
+function showEgg(E,first){const el=$('egg');if(!el)return;$('eggn').textContent=E.name;$('eggl').textContent=`${T[T.length-1].n} 둘이 만났어요`+(first?' · 처음 발견! 테마 카드에 ★ 배지':'');
+ el.classList.remove('on');void el.offsetWidth;el.classList.add('on');clearTimeout(eggTimer);eggTimer=setTimeout(()=>el.classList.remove('on'),3500)}
+// 짧은 팡파르 (테마마다 다른 소리, 모두 낮고 둥글게)
+function sfxEgg(){if(!ac||!soundOn||ac.state!=='running')return;const t=ac.currentTime;
+ const arp=(ns,st,d,ty,vol,o)=>ns.forEach((n,i)=>v(hz(n),t+i*st,d,ty,vol,o)),chord=(b,at,vol)=>[0,4,7].forEach(n=>v(hz(b+n),t+at,.8,'sine',vol,{att:.03}));
+ ({ball:()=>{arp([55,59,62,67,71],.09,.2,'sine',.13,{from:.8,slide:.04,att:.008});chord(43,.5,.07)},
+  sea:()=>{for(let i=0;i<4;i++)sweep(300+i*40,900+i*60,t+i*.11,.12,'sine',.12);chord(50,.5,.07)},
+  bread:()=>{noise(t,.12,.25,'lowpass',500,120);arp([52,56,59,64],.12,.4,'sine',.12,{att:.01});chord(40,.5,.08)},
+  cloud:()=>{noise(t,.6,.1,'bandpass',300,2400);arp([62,66,69,74],.13,.5,'sine',.06,{att:.02});chord(50,.55,.05)},
+  fruit:()=>{arp([55,57,62,64,67],.08,.18,'sine',.12,{att:.005});noise(t,.08,.05,'bandpass',1600,900);chord(43,.45,.07)},
+  star:()=>{arp([55,59,62,67,71,74],.11,.5,'sine',.08,{att:.02,cut:1000});chord(43,.7,.06)}})[themeId]?.()}
 function processMerges(){const dead=new Set();for(const[a,b]of pairs){if(dead.has(a)||dead.has(b)||!balls.includes(a)||!balls.includes(b))continue;
  dead.add(a);dead.add(b);const t=a.tier,x=(a.position.x+b.position.x)/2,y=(a.position.y+b.position.y)/2;
  Composite.remove(world,a);Composite.remove(world,b);
- if(t===T.length-1){addScore(200);burst(x,y,t);continue}
+ if(t===T.length-1){addScore(200);burst(x,y,t);popText(x,y,200);hiddenMission(x,y);continue}
  const nb=makeBall(t+1,x,y);Body.setVelocity(nb,{x:(a.velocity.x+b.velocity.x)/2,y:(a.velocity.y+b.velocity.y)/2});nb.pop=1;
  nb.merged=1;maxTier=Math.max(maxTier,t+1);sfxMerge(t+1);addScore(PTS[t+1]);burst(x,y,t+1);popText(x,y,PTS[t+1])}
  if(dead.size)balls=balls.filter(b=>!dead.has(b));pairs=[]}
@@ -302,7 +337,7 @@ function step(){if(!over&&!paused){ // paused: 테마 창이 열린 동안 물�
  let danger=false;for(const b of balls){if(simT-b.born>1500&&b.bounds.max.y<DANGER){danger=true;break}}
  dangerT=danger?dangerT+STEP:Math.max(0,dangerT-STEP*2);if(dangerT>((THEME_RULES[themeId]||{}).danger||DIFF.dangerMs))endGame()}
  for(const b of balls)if(b.pop>0)b.pop=Math.max(0,b.pop-.06);
- for(const p of fx){p.l-=.025;if(p.txt){p.y-=.8}else if(!p.ring){p.x+=p.vx;p.y+=p.vy;p.vy-=.03}}fx=fx.filter(p=>p.l>0)}
+ for(const p of fx){p.l-=p.d||.025;if(p.txt){p.y-=.8}else if(!p.ring&&!p.flash){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g===undefined?-.03:p.g;if(p.vr)p.rot+=p.vr}}fx=fx.filter(p=>p.l>0)}
 
 /* ---------- 렌더 ---------- */
 const sparks=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,s:Math.random()*2+.8}));
@@ -359,7 +394,7 @@ function draw(now){ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
   // 살짝 눌리는 squash: 합쳐진 직후 통통
   const sq=1+b.pop*.08;ctx.save();{const o=org(b);ctx.translate(o.x,o.y)}ctx.scale(sq,2-sq);if(window.NO_SPRITE)ball(ctx,b.tier,r,1,b.angle,mood);else drawBallFast(b.tier,r,b.angle,mood);ctx.restore()}
  // 효과
- for(const p of fx){ctx.globalAlpha=Math.max(0,p.l);if(p.txt){ctx.font='bold 22px Jua,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.35)';ctx.strokeText(p.txt,p.x,p.y);ctx.fillStyle='#fff';ctx.fillText(p.txt,p.x,p.y)}else if(p.ring){ctx.strokeStyle=p.c;ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x,p.y,p.ring*(1.6-p.l*.6),0,7);ctx.stroke()}else{ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.l,0,7);ctx.fill()}}ctx.globalAlpha=1}
+ for(const p of fx){ctx.globalAlpha=Math.max(0,p.l);if(p.flash){ctx.fillStyle='#fff';ctx.globalAlpha=p.l*.5;ctx.fillRect(0,0,W,H)}else if(p.sh)drawConf(p);else if(p.txt){ctx.font='bold 22px Jua,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.35)';ctx.strokeText(p.txt,p.x,p.y);ctx.fillStyle='#fff';ctx.fillText(p.txt,p.x,p.y)}else if(p.ring){ctx.strokeStyle=p.c;ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x,p.y,p.ring*(1.6-p.l*.6),0,7);ctx.stroke()}else{ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.l,0,7);ctx.fill()}}ctx.globalAlpha=1}
 
 /* ---------- 화면 맞춤, 입력 ---------- */
 function fit(){const st=$('stage');const aw=st.clientWidth-4,ah=st.clientHeight-4;let w=Math.min(aw,460,ah*W/H);scale=w/W;dpr=window.devicePixelRatio||1;cv.style.width=w+'px';cv.style.height=w*H/W+'px';$('tank').style.width=w+'px';$('tank').style.height=w*H/W+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(w*H/W*dpr)}
@@ -405,6 +440,7 @@ const THEME_ORDER=Object.keys(THEMES).sort((a,b)=>(PROGRESS.target[a]||0)-(PROGR
 $('themes').innerHTML=THEME_ORDER.map(k=>[k,THEMES[k]]).map(([k,v])=>`<button class="tcard" type="button" data-t="${k}" aria-pressed="false"><canvas width="240" height="138"></canvas>${v.label}<small>${v.title}</small></button>`).join('');
 function buildSheet(){for(const b of $('themes').children){sheetCard(b.querySelector('canvas'),b.dataset.t);
  // 잠긴 테마: 흐리게 + 열리는 조건 (기본 표시, 꾸미기는 UI 쪽)
+ {const eg=!!eggs[b.dataset.t];let e=b.querySelector('.eggb');if(eg&&!e){e=document.createElement('i');e.className='eggb';e.setAttribute('role','img');e.setAttribute('aria-label','히든 미션 성공');e.textContent='★';b.appendChild(e)}else if(!eg&&e)e.remove()}
  const lk=!isUnlocked(b.dataset.t);b.classList.toggle('locked',lk);b.setAttribute('aria-disabled',lk);let h=b.querySelector('.lockhint');
  if(lk){if(!h){h=document.createElement('em');h.className='lockhint';b.appendChild(h)}h.textContent='🔒 '+unlockHint(b.dataset.t)}else if(h)h.remove()}}
 // 게임 도중 다시 시작: 실수로 눌리지 않게 한 번 더 눌러야 시작 (3초 안에)
@@ -425,7 +461,7 @@ function frame(now){acc+=Math.min(now-last,100);last=now;while(acc>=STEP){step()
 let saved=PROGRESS.order[0];try{saved=localStorage.getItem('merge-theme')||saved}catch(e){}
 if(!isUnlocked(saved))saved=PROGRESS.order[0]; // 저장된 테마가 잠겨 있으면 첫 테마로
 fit();reset();setTheme(saved);buildSheet();setSound(soundOn);requestAnimationFrame(frame);
-window.__game={T,DANGER,setTheme,isUnlocked,unlockedList,nextLocked,unlockHint,get cleared(){return cleared.slice()},renderOffline,drop,setAim:x=>aimX=x,get hold(){return hold},reset,get balls(){return balls},makeBall,get score(){return score},get maxTier(){return maxTier},get over(){return over},step,engine,addScore};
+window.__game={T,DANGER,get eggs(){return{...eggs}},setTheme,isUnlocked,unlockedList,nextLocked,unlockHint,get cleared(){return cleared.slice()},renderOffline,drop,setAim:x=>aimX=x,get hold(){return hold},reset,get balls(){return balls},makeBall,get score(){return score},get maxTier(){return maxTier},get over(){return over},step,engine,addScore};
 $('clgo')?.addEventListener('click',e=>{const t=e.currentTarget.dataset.t;$('clear').classList.remove('on');if(t){setTheme(t);reset()}});
 $('clstay')?.addEventListener('click',()=>$('clear').classList.remove('on'));
 }
