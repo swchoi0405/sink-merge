@@ -9,13 +9,17 @@
   if (!standalone && ios) show(true);
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (!standalone) show(true); });
   addEventListener('appinstalled', () => { deferred = null; show(false); tip.hidden = true; });
-  btn.addEventListener('click', async () => {
+  btn.addEventListener('click', () => {
     if (deferred) {
-      deferred.prompt();
-      try { const r = await deferred.userChoice; if (r.outcome === 'accepted') show(false); } catch (e) {}
-      deferred = null;
-    } else {
+      const d = deferred; deferred = null;
+      d.prompt();
+      // 설치했든 취소했든 이 이벤트는 다시 못 쓴다. Chrome 이 다음 beforeinstallprompt 를 보낼 때까지 버튼을 숨긴다
+      // (예전엔 취소 뒤 버튼이 남아 다음 클릭에 iPhone 용 Safari 안내가 떴음)
+      show(false);
+    } else if (ios) {
       tip.hidden = !tip.hidden;
+    } else {
+      show(false);
     }
   });
   tip.addEventListener('click', () => { tip.hidden = true; });

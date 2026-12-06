@@ -129,7 +129,7 @@ const onPairs=e=>{for(const p of e.pairs){const a=p.bodyA,b=p.bodyB;if(a.tier!==
 Events.on(engine,'collisionStart',onPairs);Events.on(engine,'collisionActive',onPairs);
 
 /* ---------- 게임 상태 ---------- */
-let score=0,best=0,over=false,hold=null,next=0,maxTier=0,dropLock=0,dangerT=0,fx=[],started=false,queued=null;
+let score=0,best=0,over=false,hold=null,next=0,maxTier=0,dropLock=0,dangerT=0,fx=[],started=false,queued=null,bestAtStart=0,paused=false;
 const QUEUE_MS=150; // 투하 잠금이 이만큼 남았을 때 누른 탭은 버리지 않고 잠금이 풀리면 바로 떨어뜨림
 try{best=+localStorage.getItem('sinkrise-best')||0}catch(e){}
 $('best').textContent=best;
@@ -138,7 +138,7 @@ let lastSpawn=-1,seenMax=0;
 function rollTier(){const cap=Math.min(DIFF.weights.length-1,Math.max(DIFF.minCap,maxTier),lastSpawn+1);const w=DIFF.weights.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;let r=w.length-1;for(let i=0;i<w.length;i++){if((x-=w[i])<0){r=i;break}}lastSpawn=r;return r}
 let aimX=W/2;
 function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);markSeen(hold.t);next=rollTier();drawNext()}
-function reset(){seen=Object.create(null);for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
+function reset(){bestAtStart=best;seen=Object.create(null);for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
 function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump')}
 /* ---------- 소리: Web Audio로 즉석 합성한 오리지널 BGM + 효과음 ---------- */
 let ac=null,master=null,dsend=null,soundOn=true,nextT=0,beat=0;
@@ -214,7 +214,7 @@ function sfxMerge(t){if(!ac||!soundOn||ac.state!=='running')return;(SFX[themeId]
 function sfxDrop(t){if(!ac||!soundOn||ac.state!=='running')return;(SFX[themeId]||SFX.sea).drop(ac.currentTime,Math.pow(2,-(t||0)/14))}
 function setSound(on){soundOn=on;try{localStorage.setItem('merge-sound',on?'on':'off')}catch(e){}$('snd').setAttribute('aria-label',on?'소리 켜짐':'소리 꺼짐');$('snd').setAttribute('aria-pressed',on);
  if(on)audioStart();else if(ac)ac.suspend()}
-function drop(){if(over)return;if(!hold||dropLock>0){if(dropLock>0&&dropLock<=QUEUE_MS)queued=aimX;return}queued=null;const r=T[hold.t].r;const x=Math.max(r+2,Math.min(W-r-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
+function drop(){if(over||paused)return;if(!hold||dropLock>0){if(dropLock>0&&dropLock<=QUEUE_MS)queued=aimX;return}queued=null;const r=T[hold.t].r;const x=Math.max(r+2,Math.min(W-r-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
  if(!started){started=true;$('hint').style.opacity=0}}
 function burst(x,y,t){const c=T[t].c;for(let i=0;i<14;i++){const a=Math.random()*7,s=1+Math.random()*3;fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,l:1,r:2+Math.random()*4,c})}fx.push({x,y,ring:T[t].r,l:1,c:'#fff'})}
 function popText(x,y,p){fx.push({x,y:y-10,txt:'+'+p,l:1})}
@@ -226,9 +226,10 @@ function processMerges(){const dead=new Set();for(const[a,b]of pairs){if(dead.ha
  nb.merged=1;maxTier=Math.max(maxTier,t+1);sfxMerge(t+1);addScore(PTS[t+1]);burst(x,y,t+1);popText(x,y,PTS[t+1])}
  if(dead.size)balls=balls.filter(b=>!dead.has(b));pairs=[]}
 function saveBest(){if(score>best){best=score;try{localStorage.setItem('sinkrise-best',best)}catch(e){}}}
-function endGame(){over=true;saveBest();$('best').textContent=best;$('fs').textContent=score;$('fb').textContent=score>=best&&score>0?'새 최고 기록!':'최고 '+best;$('ov').classList.add('on');$('again').focus()}
+function endGame(){over=true;saveBest();$('best').textContent=best;$('fs').textContent=score;$('fb').textContent=score>bestAtStart&&score>0?'새 최고 기록!':'최고 '+best;/* 이번 판 시작 때 기록을 넘었을 때만 (동점은 아님) */$('ov').classList.add('on');$('again').focus()}
 const STEP=1000/60;
-function step(){if(!over){simT+=STEP;Engine.update(engine,STEP);processMerges();
+function step(){if(!over&&!paused){ // paused: 테마 창이 열린 동안 물리·투하·위험 타이머 정지
+ simT+=STEP;Engine.update(engine,STEP);processMerges();
  if(dropLock>0&&(dropLock-=STEP)<=0&&!hold){newHold();if(queued!==null){const a=aimX;aimX=queued;drop();aimX=a}}
  let danger=false;for(const b of balls){if(simT-b.born>1500&&b.position.y-T[b.tier].r<DANGER){danger=true;break}}
  dangerT=danger?dangerT+STEP:Math.max(0,dangerT-STEP*2);if(dangerT>DIFF.dangerMs)endGame()}
@@ -337,10 +338,14 @@ function buildSheet(){for(const b of $('themes').children)sheetCard(b.querySelec
 let askT=0;
 function restartAsk(on){clearTimeout(askT);$('restart').classList.toggle('ask',on);$('restartT').textContent=on?'한 번 더 누르면 처음부터':'다시 시작';if(on)askT=setTimeout(()=>restartAsk(false),3000)}
 $('restart').addEventListener('click',()=>{if(!$('restart').classList.contains('ask')){restartAsk(true);return}restartAsk(false);saveBest();$('best').textContent=best;reset();openSheet(false)});
-function openSheet(on){$('sheet').classList.toggle('on',on);if(!on)restartAsk(false);if(on){buildSheet();($('themes').querySelector('[aria-pressed=true]')||$('themes').firstChild).focus()}else $('menu').focus()}
+function openSheet(on){paused=on;$('sheet').classList.toggle('on',on);if(!on)restartAsk(false);if(on){buildSheet();($('themes').querySelector('[aria-pressed=true]')||$('themes').firstChild).focus()}else $('menu').focus()}
 $('menu').addEventListener('click',()=>openSheet(true));
 $('sheet').addEventListener('click',e=>{const b=e.target.closest('.tcard');if(b){setTheme(b.dataset.t);openSheet(false)}else if(e.target===$('sheet'))openSheet(false)});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sheet').classList.contains('on'))openSheet(false)});
+addEventListener('keydown',e=>{if(!$('sheet').classList.contains('on'))return;
+ if(e.key==='Escape'){openSheet(false);return}
+ if(e.key==='Tab'){// 포커스를 창 안에 가둔다
+  const f=[...$('sheet').querySelectorAll('button,[href],input,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!f.length)return;
+  const i=f.indexOf(document.activeElement);e.preventDefault();f[(i<0?0:i+(e.shiftKey?-1:1)+f.length)%f.length].focus()}});
 let last=performance.now(),acc=0;
 function frame(now){acc+=Math.min(now-last,100);last=now;while(acc>=STEP){step();acc-=STEP}draw(now);requestAnimationFrame(frame)}
 let saved='sea';try{saved=localStorage.getItem('merge-theme')||'sea'}catch(e){}
