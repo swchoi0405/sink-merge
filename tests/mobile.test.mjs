@@ -35,12 +35,13 @@ test('touch-action: 페이지는 manipulation 이하, 캔버스는 none', opt, a
   await g.close();
 });
 
-test('viewport: 확대 금지 + viewport-fit=cover, 아이폰 홈 화면 앱은 상태 표시줄 반투명', opt, async () => {
+test('viewport: 확대 금지 + viewport-fit=cover, 홈 화면 앱 상태 표시줄은 불투명(흐림 밖)', opt, async () => {
   const g = await openGame();
   const m = await g.page.evaluate(() => ({ vp: document.querySelector('meta[name=viewport]').content,
     sb: document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]')?.content }));
   assert.match(m.vp, /maximum-scale=1/); assert.match(m.vp, /user-scalable=no/); assert.match(m.vp, /viewport-fit=cover/);
-  assert.equal(m.sb, 'black-translucent');
+  // black-translucent 면 iOS 26+ 홈 화면 앱에서 머리글이 시스템 흐림 아래로 들어간다 (사용자 아이폰에서 재현)
+  assert.equal(m.sb, undefined, 'apple-mobile-web-app-status-bar-style 을 넣지 말 것');
   await g.close();
 });
 
@@ -62,5 +63,18 @@ test('상단 띠: 맨 위 가장자리에 붙은 전체 폭 불투명 고정 요
   }
   const css = await g.page.evaluate(() => [...document.querySelectorAll("style")].map(s => s.textContent).join("\n"));
   assert.match(css, /safe-top[^}]*height:\s*env\(safe-area-inset-top\)/);
+  await g.close();
+});
+
+test('홈 화면 앱: html 배경이 테마 배경을 따라가고, 예전 설치본을 위한 상단 여백 규칙이 있다', opt, async () => {
+  const g = await openGame();
+  const ids = await g.page.$$eval('[data-t]', bs => [...new Set(bs.map(b => b.dataset.t))]);
+  for (const id of ids) {
+    await g.page.evaluate(id => window.__game.setTheme(id), id);
+    const c = await g.page.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor]);
+    assert.equal(c[0], c[1], `${id}: html 배경 ${c[0]} ≠ body ${c[1]}`);
+  }
+  const css = await g.page.evaluate(() => [...document.querySelectorAll('style')].map(s => s.textContent).join('\n'));
+  assert.match(css, /@media \(display-mode:\s*standalone\)\{\.app\{padding-top:calc\(8px \+ min\(env\(safe-area-inset-top\),\s*28px\)\)/);
   await g.close();
 });

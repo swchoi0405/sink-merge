@@ -31,4 +31,9 @@
       t = setTimeout(() => { meta.content = base + ',x=1'; requestAnimationFrame(() => { meta.content = base; }); }, 150);
     });
   }
+
+  /* 3) html 배경색 = 테마 배경색 (홈 화면 앱의 상태 표시줄 색, 화면 밖 여백 색이 이 값을 따름) */
+  const syncBg = () => { document.documentElement.style.backgroundColor = getComputedStyle(document.body).backgroundColor; };
+  syncBg();
+  new MutationObserver(syncBg).observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] });
 })();
