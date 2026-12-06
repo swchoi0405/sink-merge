@@ -81,7 +81,11 @@ function face(g,r,o,mood){// 눈·입·볼터치는 기존 버전 그대로 (작
 // 눈이 원래 없던 단계는 그대로 둔다 (기존 버전 유지)
 const FACE_FILL={};
 function ball(g,t,r,alpha=1,ang=0,mood=''){const d=T[t];g.save();g.globalAlpha=alpha;
- const clear=th.cl[t]!==undefined,S=SHAPES[themeId][t],multi=!S.circle&&S.parts.length>1;
+ const clear=th.cl[t]!==undefined,S=SHAPES[themeId][t],multi=!S.circle&&S.main.length>1;
+ // 덧붙이(색이 따로 있는 조각) 그리기: 몸 뒤(back) 또는 몸 위(front)
+ const acc=list=>{if(S.circle||!list.length)return;g.lineJoin='round';const by={};for(const a of list)(by[a.c+(a.flat?'f':'')]=by[a.c+(a.flat?'f':'')]||{c:a.c,flat:a.flat,v:[]}).v.push(a.v);
+  for(const k in by){const o=by[k];g.fillStyle=o.c;if(!o.flat){g.lineWidth=2*Math.max(1.4,r*.05);g.strokeStyle=shade(o.c,-.45);shapePath(g,S,r,ang,o.v);g.stroke()}shapePath(g,S,r,ang,o.v);g.fill()}};
+ acc(S.back||[]);
  // 여러 조각(구름·풍선 다발 등)은 외곽선을 먼저 두껍게 긋고 위를 채워서 안쪽 이음선이 안 보이게
  if(multi&&!clear){g.strokeStyle=shade(d.c,-.5);g.lineWidth=2*Math.max(1.6,r*.065);g.lineJoin='round';shapePath(g,S,r,ang);g.stroke()}
  // 몸통: 유리 느낌 없이 말랑한 무광. 위는 살짝 밝게, 아래는 살짝 어둡게
@@ -92,7 +96,7 @@ function ball(g,t,r,alpha=1,ang=0,mood=''){const d=T[t];g.save();g.globalAlpha=a
  g.fillStyle=gr;g.fill();g.globalAlpha=alpha;
  faceReq=null;
  g.save();shapePath(g,S,r,ang);g.clip();g.rotate(ang);
- if(themeId!=='sea'){({star:decoStar,bread:decoBread,cloud:decoCloud,fruit:decoFruit,ball:decoBall})[themeId](g,t,r,d.c)}else switch(t){
+ if((PLAIN[themeId]||[]).includes(t)){g.rotate(-ang);eyes(g,r*.8)}else if(themeId!=='sea'){({star:decoStar,bread:decoBread,cloud:decoCloud,fruit:decoFruit,ball:decoBall})[themeId](g,t,r,d.c)}else switch(t){
  case 0:g.fillStyle='rgba(220,235,245,.7)';[[.3,-.2],[-.35,.3],[.1,.45],[-.2,-.45]].forEach(([x,y])=>{g.beginPath();g.arc(x*r,y*r,r*.12,0,7);g.fill()});break;
  case 1:g.strokeStyle='rgba(255,255,255,.45)';g.lineWidth=r*.12;g.beginPath();g.ellipse(0,r*.15,r*.95,r*.35,.2,Math.PI*.1,Math.PI*.9);g.stroke();eyes(g,r);break;
  case 2:g.strokeStyle=shade(d.c,-.25);g.lineWidth=r*.07;for(let i=-3;i<=3;i++){g.beginPath();g.moveTo(0,r*.95);g.lineTo(Math.sin(i*.42)*r*1.1,-Math.cos(i*.42)*r*1.1);g.stroke()}eyes(g,r*.9);break;
@@ -115,7 +119,8 @@ function ball(g,t,r,alpha=1,ang=0,mood=''){const d=T[t];g.save();g.globalAlpha=a
  if(!fr&&ov){fr={s:r*ov[0],dy:ov[1]*r}}
  if(fr){g.save();g.translate(0,fr.dy||0);face(g,fr.s,fr.o,mood==='worry'?'':mood);g.restore()}
  // 외곽선: 테마 공통 두께
- {g.strokeStyle=clear?'rgba(255,255,255,.75)':shade(d.c,-.5);g.lineWidth=Math.max(1.6,r*.065);g.lineJoin='round';if(!multi||clear){shapePath(g,S,r*(1-.032),ang);g.stroke()}}
+ {g.strokeStyle=clear?'rgba(255,255,255,.75)':shade(d.c,-.5);g.lineWidth=Math.max(1.6,r*.065);g.lineJoin='round';if(!multi){shapePath(g,S,r*(1-.032),ang);g.stroke()}} // 투명한 여러 조각(공기방울·성운)은 겹친 이음선이 비쳐 보여서 외곽선 생략
+ acc(S.front||[]);
  g.restore()}
 
 /* ---------- 물리 ---------- */
