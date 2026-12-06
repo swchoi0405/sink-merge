@@ -400,7 +400,9 @@ function setTheme(id){if(!Object.prototype.hasOwnProperty.call(THEMES,id))id='se
  $('ttl').textContent=th.title;$('ovt').textContent=th.over;document.body.style.backgroundColor=th.bg.page;document.documentElement.style.setProperty('--bg',th.bg.page);document.documentElement.style.setProperty('--card',th.bg.card);
  $('menu').setAttribute('aria-label','테마 바꾸기, 지금 '+th.label);
  for(const b of $('themes').children)b.setAttribute('aria-pressed',b.dataset.t===id);drawChain();drawNext();mini($('ticon'),6,30,'happy');VIG=null;try{localStorage.setItem('merge-theme',id)}catch(e){}}
-$('themes').innerHTML=Object.entries(THEMES).map(([k,v])=>`<button class="tcard" type="button" data-t="${k}" aria-pressed="false"><canvas width="240" height="138"></canvas>${v.label}<small>${v.title}</small></button>`).join('');
+// 테마 카드는 깨는 점수가 낮은(쉬운) 순서대로
+const THEME_ORDER=Object.keys(THEMES).sort((a,b)=>(PROGRESS.target[a]||0)-(PROGRESS.target[b]||0));
+$('themes').innerHTML=THEME_ORDER.map(k=>[k,THEMES[k]]).map(([k,v])=>`<button class="tcard" type="button" data-t="${k}" aria-pressed="false"><canvas width="240" height="138"></canvas>${v.label}<small>${v.title}</small></button>`).join('');
 function buildSheet(){for(const b of $('themes').children){sheetCard(b.querySelector('canvas'),b.dataset.t);
  // 잠긴 테마: 흐리게 + 열리는 조건 (기본 표시, 꾸미기는 UI 쪽)
  const lk=!isUnlocked(b.dataset.t);b.classList.toggle('locked',lk);b.setAttribute('aria-disabled',lk);let h=b.querySelector('.lockhint');

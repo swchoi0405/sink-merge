@@ -71,6 +71,7 @@ test('홈 화면 앱: html 배경이 테마 배경을 따라가고, 예전 설�
   const ids = await g.page.$$eval('[data-t]', bs => [...new Set(bs.map(b => b.dataset.t))]);
   for (const id of ids) {
     await g.page.evaluate(id => window.__game.setTheme(id), id);
+    await g.page.waitForTimeout(450); // body 배경 transition(0.4초) 끝난 뒤 비교
     const c = await g.page.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor]);
     assert.equal(c[0], c[1], `${id}: html 배경 ${c[0]} ≠ body ${c[1]}`);
   }
