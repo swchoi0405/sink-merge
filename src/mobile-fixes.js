@@ -33,7 +33,9 @@
   }
 
   /* 3) html 배경색 = 테마 배경색 (홈 화면 앱의 상태 표시줄 색, 화면 밖 여백 색이 이 값을 따름) */
-  const syncBg = () => { document.documentElement.style.backgroundColor = getComputedStyle(document.body).backgroundColor; };
+  // body 배경은 0.4초 동안 바뀌므로(transition) 중간 색이 아니라 목표 색(inline style)을 쓰고, 끝날 때 한 번 더 맞춘다
+  const syncBg = () => { document.documentElement.style.backgroundColor = document.body.style.backgroundColor || getComputedStyle(document.body).backgroundColor; };
   syncBg();
   new MutationObserver(syncBg).observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] });
+  document.body.addEventListener('transitionend', e => { if (e.target === document.body) syncBg(); });
 })();
