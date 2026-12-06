@@ -75,6 +75,25 @@ test('홈 화면 앱: html 배경이 테마 배경을 따라가고, 예전 설�
     assert.equal(c[0], c[1], `${id}: html 배경 ${c[0]} ≠ body ${c[1]}`);
   }
   const css = await g.page.evaluate(() => [...document.querySelectorAll('style')].map(s => s.textContent).join('\n'));
-  assert.match(css, /@media \(display-mode:\s*standalone\)\{\.app\{padding-top:calc\(8px \+ min\(env\(safe-area-inset-top\),\s*28px\)\)/);
+  assert.match(css, /@media \(display-mode:\s*standalone\)\{\.app\{padding-top:36px\}/);
+  await g.close();
+});
+
+test('홈 화면 앱(?standalone=1 로 흉내): 머리글 위에 시스템 흐림(~25pt)을 피할 여백이 있다', opt, async () => {
+  const g = await openGame({ viewport: { width: 402, height: 874 }, touch: true, query: '?standalone=1' });
+  const top = await g.page.evaluate(() => Math.min(...[...document.querySelectorAll('.hud *')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().top)));
+  assert.ok(top >= 34, `머리글 맨 위가 ${top}px (흐림 영역 안)`);
+  await g.close();
+});
+
+test('테마를 손가락으로 고르고 닫으면 메뉴 버튼에 포커스 테두리가 남지 않고, 키보드 Escape 면 메뉴로 돌아간다', opt, async () => {
+  const g = await openGame({ viewport: { width: 402, height: 874 }, touch: true });
+  await g.page.tap('#menu');
+  await g.page.locator('#themes button').nth(1).tap();
+  assert.notEqual(await g.page.evaluate(() => document.activeElement.id), 'menu');
+  await g.page.keyboard.press('Tab'); // 키보드 사용으로 전환
+  await g.page.evaluate(() => document.getElementById('menu').click());
+  await g.page.keyboard.press('Escape');
+  assert.equal(await g.page.evaluate(() => document.activeElement.id), 'menu');
   await g.close();
 });

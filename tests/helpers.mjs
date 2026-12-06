@@ -35,6 +35,7 @@ export async function openGame(opts = {}) {
   const ctx = await b.newContext({
     viewport: opts.viewport || { width: 402, height: 874 },
     hasTouch: !!opts.touch, isMobile: !!opts.touch, deviceScaleFactor: opts.dpr || 1,
+    ...(opts.userAgent ? { userAgent: opts.userAgent } : {}),
   });
   const page = await ctx.newPage();
   const errors = [];
