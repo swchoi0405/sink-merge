@@ -141,8 +141,10 @@ test('5. 테마 창이 열려 있으면 물리·위험 타이머가 멈추고, �
   await g.page.clock.pauseAt(1000);
   const { W } = await dims(g.page);
   await place(g.page, []);
-  await g.page.evaluate(W => { window.__game.makeBall(3, W / 2, 120); const b = window.__game.makeBall(9, W - 100, 30); Matter.Body.setStatic(b, true); }, W);
+  await g.page.evaluate(W => { const b = window.__game.makeBall(9, W - 100, 30); Matter.Body.setStatic(b, true); }, W);
   await g.page.clock.runFor(2000); // 위험 타이머가 쌓이기 시작
+  // 창을 열기 직전에 공중에 공 하나 (닫은 뒤 계속 떨어지는지 보려고. 일찍 놓으면 바닥에 닿아 멈춰서 검사가 흔들림)
+  await g.page.evaluate(() => { window.__game.makeBall(3, 120, 150); });
   await g.page.click('#menu');
   const before = await g.page.evaluate(() => window.__game.balls.map(b => [b.position.x, b.position.y]));
   await g.page.clock.runFor(8000); // 열어 둔 채 8초
@@ -151,8 +153,8 @@ test('5. 테마 창이 열려 있으면 물리·위험 타이머가 멈추고, �
   assert.deepEqual(during.p, before, '테마 창이 열린 동안 공이 움직임');
   await g.page.keyboard.press('Escape');
   await g.page.clock.runFor(200);
-  const after1 = await g.page.evaluate(() => window.__game.balls[0].position.y);
-  assert.ok(after1 > before[0][1], '닫은 뒤 다시 움직이지 않음');
+  const after1 = await g.page.evaluate(() => window.__game.balls.at(-1).position.y);
+  assert.ok(after1 > before.at(-1)[1] + 1, `닫은 뒤 다시 움직이지 않음 (${before.at(-1)[1]} → ${after1})`);
   await g.page.clock.runFor(6000);
   assert.equal(await g.page.evaluate(() => window.__game.over), true, '닫은 뒤 위험 타이머가 이어지지 않음');
   await g.close();
