@@ -299,7 +299,7 @@ function attract(G){for(let i=0;i<balls.length;i++){const a=balls[i];for(let j=i
 function step(){if(!over&&!paused){ // paused: 테마 창이 열린 동안 물리·투하·위험 타이머 정지
  simT+=STEP;const R=THEME_RULES[themeId]||{};if(R.G)attract(R.G);Engine.update(engine,STEP);processMerges();
  if(dropLock>0&&(dropLock-=STEP)<=0&&!hold){newHold();if(queued!==null){const a=aimX;aimX=queued;drop();aimX=a}}
- let danger=false;for(const b of balls){if(simT-b.born>1500&&b.bounds.min.y<DANGER){danger=true;break}}
+ let danger=false;for(const b of balls){if(simT-b.born>1500&&b.bounds.max.y<DANGER){danger=true;break}}
  dangerT=danger?dangerT+STEP:Math.max(0,dangerT-STEP*2);if(dangerT>((THEME_RULES[themeId]||{}).danger||DIFF.dangerMs))endGame()}
  for(const b of balls)if(b.pop>0)b.pop=Math.max(0,b.pop-.06);
  for(const p of fx){p.l-=.025;if(p.txt){p.y-=.8}else if(!p.ring){p.x+=p.vx;p.y+=p.vy;p.vy-=.03}}fx=fx.filter(p=>p.l>0)}
@@ -355,7 +355,7 @@ function draw(now){ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
  // 조준
  if(hold&&!over){const S=SHAPES[themeId][hold.t],r=T[hold.t].r,hw=S.hw*r,x=Math.max(hw+2,Math.min(W-hw-2,aimX));ctx.strokeStyle=(themeId==='bread'||themeId==='fruit')?'rgba(90,50,20,.45)':'rgba(255,255,255,.55)';ctx.setLineDash([3,7]);ctx.beginPath();ctx.moveTo(x,DROP_Y+S.hb*r);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([]);ctx.save();ctx.translate(x,DROP_Y+Math.sin(now/260)*2);ball(ctx,hold.t,r);ctx.restore()}
  // 공
- for(const b of balls){const r=T[b.tier].r*(1+b.pop*.18);const ph=(now/1000+b.id*.73)%4.2;const mood=b.pop>0||simT-b.born<500&&b.born>0&&b.merged?'happy':ph<.13?'blink':(b.bounds.min.y<DANGER+30&&dangerT>0?'worry':'');
+ for(const b of balls){const r=T[b.tier].r*(1+b.pop*.18);const ph=(now/1000+b.id*.73)%4.2;const mood=b.pop>0||simT-b.born<500&&b.born>0&&b.merged?'happy':ph<.13?'blink':(b.bounds.max.y<DANGER+30&&dangerT>0?'worry':'');
   // 살짝 눌리는 squash: 합쳐진 직후 통통
   const sq=1+b.pop*.08;ctx.save();{const o=org(b);ctx.translate(o.x,o.y)}ctx.scale(sq,2-sq);if(window.NO_SPRITE)ball(ctx,b.tier,r,1,b.angle,mood);else drawBallFast(b.tier,r,b.angle,mood);ctx.restore()}
  // 효과
@@ -425,7 +425,7 @@ function frame(now){acc+=Math.min(now-last,100);last=now;while(acc>=STEP){step()
 let saved=PROGRESS.order[0];try{saved=localStorage.getItem('merge-theme')||saved}catch(e){}
 if(!isUnlocked(saved))saved=PROGRESS.order[0]; // 저장된 테마가 잠겨 있으면 첫 테마로
 fit();reset();setTheme(saved);buildSheet();setSound(soundOn);requestAnimationFrame(frame);
-window.__game={T,setTheme,isUnlocked,unlockedList,nextLocked,unlockHint,get cleared(){return cleared.slice()},renderOffline,drop,setAim:x=>aimX=x,get hold(){return hold},reset,get balls(){return balls},makeBall,get score(){return score},get maxTier(){return maxTier},get over(){return over},step,engine,addScore};
+window.__game={T,DANGER,setTheme,isUnlocked,unlockedList,nextLocked,unlockHint,get cleared(){return cleared.slice()},renderOffline,drop,setAim:x=>aimX=x,get hold(){return hold},reset,get balls(){return balls},makeBall,get score(){return score},get maxTier(){return maxTier},get over(){return over},step,engine,addScore};
 $('clgo')?.addEventListener('click',e=>{const t=e.currentTarget.dataset.t;$('clear').classList.remove('on');if(t){setTheme(t);reset()}});
 $('clstay')?.addEventListener('click',()=>$('clear').classList.remove('on'));
 }

@@ -90,8 +90,8 @@ async function playMergeAndEnd(g, bump = false) {
   await steps(g.page, 30);
   if (bump) await g.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));
     Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-  // 위험선 위에 고정된 공 하나로 게임오버 (합쳐지지 않게 다른 단계)
-  await g.page.evaluate(W => { const b = window.__game.makeBall(9, W / 2, 30); Matter.Body.setStatic(b, true); }, W);
+  // 위험선을 완전히 넘은(몸 전체가 선 위) 고정된 공 하나로 게임오버 (합쳐지지 않게 다른 단계)
+  await g.page.evaluate(W => { const G = window.__game, b = G.makeBall(1, W / 2, G.DANGER - G.T[1].r * 1.6); /* 몸 전체가 위험선 위 */ Matter.Body.setStatic(b, true); }, W);
   await g.page.evaluate(() => { const G = window.__game; for (let i = 0; i < 60 * 10 && !G.over; i++) G.step(); });
   return g.page.evaluate(() => ({ over: window.__game.over, score: window.__game.score, fb: document.getElementById('fb').textContent }));
 }
@@ -141,7 +141,7 @@ test('5. 테마 창이 열려 있으면 물리·위험 타이머가 멈추고, �
   await g.page.clock.pauseAt(1000);
   const { W } = await dims(g.page);
   await place(g.page, []);
-  await g.page.evaluate(W => { const b = window.__game.makeBall(9, W - 100, 30); Matter.Body.setStatic(b, true); }, W);
+  await g.page.evaluate(W => { const G = window.__game, b = G.makeBall(1, W - 100, G.DANGER - G.T[1].r * 1.6); /* 몸 전체가 위험선 위 */ Matter.Body.setStatic(b, true); }, W);
   await g.page.clock.runFor(2000); // 위험 타이머가 쌓이기 시작
   // 창을 열기 직전에 공중에 공 하나 (닫은 뒤 계속 떨어지는지 보려고. 일찍 놓으면 바닥에 닿아 멈춰서 검사가 흔들림)
   await g.page.evaluate(() => { window.__game.makeBall(3, 120, 150); });
