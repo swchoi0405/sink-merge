@@ -184,8 +184,8 @@ function material(id,t){const m=Object.assign({},MAT_BASE,(MATERIALS[id]||{}).ba
 // w = 나오는 단계 0~4 가중치 (큰 게 자주 나올수록 어려움)
 const THEME_RULES={
  ball:{danger:2200,w:[5,4.5,3.5,2,1.2]},
- sea:{danger:1900,w:[4.2,4.1,3.9,2.8,2.1]},
- bread:{danger:1700,w:[4.2,4,3.9,2.8,2.2]},
+ sea:{danger:2000,w:[5.4,4.6,3.3,1.9,1]},
+ bread:{danger:1700,w:[4,4,4,3,2.5]},
  cloud:{danger:1500,w:[3.8,4,4,3.3,3]},
  fruit:{danger:1300,w:[3.6,3.9,4,3.5,3.2]},
  star:{danger:1200,w:[3.2,3.5,4,4,3.8],G:2}};
