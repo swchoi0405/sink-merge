@@ -132,10 +132,12 @@ Events.on(engine,'collisionStart',onPairs);Events.on(engine,'collisionActive',on
 let score=0,best=0,over=false,hold=null,next=0,maxTier=0,dropLock=0,dangerT=0,fx=[],started=false;
 try{best=+localStorage.getItem('sinkrise-best')||0}catch(e){}
 $('best').textContent=best;
-function rollTier(){const cap=Math.min(DIFF.weights.length-1,Math.max(DIFF.minCap,maxTier));const w=DIFF.weights.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;for(let i=0;i<w.length;i++){if((x-=w[i])<0)return i}return 0}
+// 나오는 순서 규칙: 첫 공은 늘 가장 작은 단계, 다음 공은 바로 전 공보다 최대 한 단계만 클 수 있다 (1→3 같은 건너뛰기 없음)
+let lastSpawn=-1,seenMax=0;
+function rollTier(){const cap=Math.min(DIFF.weights.length-1,Math.max(DIFF.minCap,maxTier),lastSpawn+1);const w=DIFF.weights.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;let r=w.length-1;for(let i=0;i<w.length;i++){if((x-=w[i])<0){r=i;break}}lastSpawn=r;return r}
 let aimX=W/2;
-function newHold(){hold={t:next};next=rollTier();drawNext()}
-function reset(){for(const b of balls)Composite.remove(world,b);balls=[];score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;next=rollTier();newHold();$('ov').classList.remove('on')}
+function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);next=rollTier();drawNext()}
+function reset(){for(const b of balls)Composite.remove(world,b);balls=[];score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
 function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump')}
 /* ---------- 소리: Web Audio로 즉석 합성한 오리지널 BGM + 효과음 ---------- */
 let ac=null,master=null,dsend=null,soundOn=true,nextT=0,beat=0;
@@ -271,7 +273,7 @@ const SCENES={
   ctx.fillStyle='#6aa83f';ctx.fillRect(0,H-14,W,14);ctx.strokeStyle='#4f8a2e';ctx.lineWidth=2;for(let x=4;x<W;x+=9){ctx.beginPath();ctx.moveTo(x,H-12);ctx.lineTo(x+3,H-22-(x*7)%8);ctx.stroke()}}};
 let VIG=null;
 function draw(now){ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
- if(maxTier!==chainMax)drawChain();
+ if(Math.max(seenMax,maxTier)!==chainMax)drawChain();
  SCENES[themeId](now);
  ctx.fillStyle=VIG||(VIG=(()=>{const v=ctx.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.5,H*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.22)');return v})());ctx.fillRect(0,0,W,H);
  // 위험선
@@ -307,12 +309,12 @@ addEventListener('pagehide',saveBest);
 
 function mini(c,t,size,mood){const g=c.getContext('2d');const s=c.width;g.clearRect(0,0,s,s);g.save();g.translate(s/2,s/2);ball(g,t,size,1,0,mood);g.restore()}
 function drawNext(){mini($('nx'),next,38)}
-// 진화 사슬: 이번 판에서 아직 못 만든 단계는 실루엣으로 숨긴다 (처음 4단계는 늘 보임)
+// 진화 사슬: 이번 판에서 아직 나오거나 만들어지지 않은 단계는 실루엣으로 숨긴다
 let chainMax=-1;
-function drawChain(){const reach=Math.max(3,maxTier);
+function drawChain(){const reach=Math.max(seenMax,maxTier);
  if(!$('chain').children.length)$('chain').innerHTML=T.map(()=>`<canvas width="64" height="64"></canvas>`).join('');
  [...$('chain').children].forEach((c,i)=>{const sz=13+i*1.75;c.title=i<=reach?T[i].n:'???';c.classList.toggle('now',i===maxTier&&maxTier>0);
-  if(i<=reach)mini(c,i,sz);else{const g=c.getContext('2d');g.clearRect(0,0,64,64);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(32,32,sz,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=2;g.setLineDash([3,4]);g.stroke();g.setLineDash([]);g.fillStyle='rgba(255,255,255,.55)';g.font='bold 20px Jua,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',32,33)}});chainMax=maxTier}
+  if(i<=reach)mini(c,i,sz);else{const g=c.getContext('2d');g.clearRect(0,0,64,64);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(32,32,sz,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=2;g.setLineDash([3,4]);g.stroke();g.setLineDash([]);g.fillStyle='rgba(255,255,255,.55)';g.font='bold 20px Jua,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',32,33)}});chainMax=reach}
 // 다른 테마 색으로 잠깐 바꿔 그리기 (테마 카드 미리보기용)
 function withTheme(id,fn){const sid=themeId,sth=th,sc=T.map(d=>d.c);themeId=id;th=THEMES[id];T.forEach((d,i)=>d.c=th.tiers[i][1]);try{fn()}finally{themeId=sid;th=sth;T.forEach((d,i)=>d.c=sc[i])}}
 function sheetCard(c,id){const g=c.getContext('2d'),w=c.width,h=c.height;g.clearRect(0,0,w,h);
