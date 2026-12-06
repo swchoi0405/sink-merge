@@ -1,0 +1,66 @@
+// 폰 브라우저 보정: 더블탭 확대, 아이폰 상단 상태 표시줄 띠
+// Chromium 으로 iOS Safari 의 확대·흐림 자체는 재현 못 한다. 그래서 막는 장치가 제대로 걸려 있는지를 본다.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openGame, closeBrowser, hasGame } from './helpers.mjs';
+
+after(closeBrowser);
+const opt = { skip: !hasGame && 'GAME_FILE 없음' };
+
+test('빠른 두 번째 탭은 기본 동작(확대)이 취소되고, 버튼이면 click 은 그대로 된다', opt, async () => {
+  const g = await openGame({ viewport: { width: 402, height: 874 }, touch: true });
+  const r = await g.page.evaluate(() => {
+    const fire = (el, t) => { const e = new TouchEvent('touchend', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'timeStamp', { value: t }); el.dispatchEvent(e); return e.defaultPrevented; };
+    const h1 = document.querySelector('h1') || document.body;
+    const slow = [fire(h1, 1000), fire(h1, 2000)];
+    const fast = [fire(h1, 3000), fire(h1, 3200)];
+    const snd = document.getElementById('snd'); let clicks = 0; snd.addEventListener('click', () => clicks++);
+    const btn = [fire(snd, 5000), fire(snd, 5200)];
+    const dbl = new MouseEvent('dblclick', { bubbles: true, cancelable: true }); h1.dispatchEvent(dbl);
+    const ges = new Event('gesturestart', { bubbles: true, cancelable: true }); document.body.dispatchEvent(ges);
+    return { slow, fast, btn, clicks, dbl: dbl.defaultPrevented, ges: ges.defaultPrevented };
+  });
+  assert.deepEqual(r.slow, [false, false], '느린 탭은 건드리지 않음');
+  assert.deepEqual(r.fast, [false, true], '350ms 안의 두 번째 탭은 취소');
+  assert.deepEqual(r.btn, [false, true]);
+  assert.equal(r.clicks, 1, '두 번째 탭의 버튼 click 이 대신 불려야 함');
+  assert.equal(r.dbl, true); assert.equal(r.ges, true);
+  await g.close();
+});
+
+test('touch-action: 페이지는 manipulation 이하, 캔버스는 none', opt, async () => {
+  const g = await openGame({ touch: true });
+  const ta = await g.page.evaluate(() => ({ html: getComputedStyle(document.documentElement).touchAction, cv: getComputedStyle(document.getElementById('c')).touchAction }));
+  assert.match(ta.html, /manipulation|none/); assert.equal(ta.cv, 'none');
+  await g.close();
+});
+
+test('viewport: 확대 금지 + viewport-fit=cover, 아이폰 홈 화면 앱은 상태 표시줄 반투명', opt, async () => {
+  const g = await openGame();
+  const m = await g.page.evaluate(() => ({ vp: document.querySelector('meta[name=viewport]').content,
+    sb: document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]')?.content }));
+  assert.match(m.vp, /maximum-scale=1/); assert.match(m.vp, /user-scalable=no/); assert.match(m.vp, /viewport-fit=cover/);
+  assert.equal(m.sb, 'black-translucent');
+  await g.close();
+});
+
+test('상단 띠: 맨 위 가장자리에 붙은 전체 폭 불투명 고정 요소, 테마마다 페이지 배경색과 같다', opt, async () => {
+  const g = await openGame({ viewport: { width: 402, height: 874 }, touch: true });
+  const ids = await g.page.$$eval('[data-t]', bs => [...new Set(bs.map(b => b.dataset.t))]);
+  for (const id of ids.length ? ids : ['sea']) {
+    await g.page.evaluate(id => window.__game.setTheme(id), id);
+    const s = await g.page.evaluate(() => {
+      // pointer-events:none 이라 elementFromPoint 로는 안 잡힌다: 맨 위에 붙은 fixed 요소를 찾는다
+      const el = [...document.body.querySelectorAll('*')].find(e => { const c = getComputedStyle(e); return c.position === 'fixed' && e.getBoundingClientRect().top === 0 && +c.zIndex > 1000; }) || document.body; const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+      return { pos: cs.position, top: r.top, w: r.width, h: r.height, bg: cs.backgroundColor, body: getComputedStyle(document.body).backgroundColor, pe: cs.pointerEvents };
+    });
+    assert.equal(s.pos, 'fixed', `${id}: 맨 위 요소가 고정 요소가 아님`);
+    assert.ok(s.top === 0 && s.w >= 402, `${id}: ${JSON.stringify(s)}`); // 높이는 safe-area-inset-top (데스크톱 0, 아이폰 상태 표시줄 높이)
+    assert.equal(s.bg, s.body, `${id}: 띠 색이 배경과 다름`);
+    assert.ok(!/rgba\(.*, 0(\.\d+)?\)$/.test(s.bg), `${id}: 띠가 투명`);
+    assert.equal(s.pe, 'none');
+  }
+  const css = await g.page.evaluate(() => [...document.querySelectorAll("style")].map(s => s.textContent).join("\n"));
+  assert.match(css, /safe-top[^}]*height:\s*env\(safe-area-inset-top\)/);
+  await g.close();
+});
