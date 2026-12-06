@@ -16,82 +16,106 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 장난스럽고 촉촉한 아케이드, 한 화면 안에 끝나는 수조
-   IDEA: 바다 생물을 담은 유리 수조. 작은 건 바닥으로, 큰 건 수면으로
-   PICTURE: 수조 자체가 화면의 주인공, 빛줄기와 기포가 흐르는 물
-   COLOUR and TYPE: 깊은 청록 물, 산호색 강조, 밝은 모래. Jua 숫자, Gowun Dodum 본문
-   LAYOUT: 위 점수 줄, 가운데 수조, 아래 진화 사슬. 세로 모바일 우선 */
-:root{color-scheme:light dark;--bg:light-dark(#0e5560,#05262c);--ink:#f3fbf8;--sub:#bfe3df;--coral:#ff6f61;--sand:#f6e3b4;--glass:rgba(255,255,255,.14)}
-:root[data-theme=light]{color-scheme:light;--bg:#0e5560}:root[data-theme=dark]{color-scheme:dark;--bg:#05262c}
+/* VOICE: 장난스럽고 말랑한 아케이드, 한 화면 안에 끝나는 상자
+   IDEA: 작을수록 무거운 친구들이 사는 상자. 상자가 주인공, HUD는 얇게
+   PICTURE: 테마별 장면 상자 + 똑바로 웃는 얼굴의 아이템
+   COLOUR and TYPE: 테마마다 page/card 색, 공통 크림색 강조. Jua 숫자, Gowun Dodum 본문
+   LAYOUT: 위 한 줄 HUD(테마 칩, 점수, 다음, 소리), 가운데 상자, 아래 진화 사슬. 테마는 바텀시트 */
+:root{color-scheme:dark;--bg:#0e5560;--card:#0b3d45;--ink:#fffaf0;--sub:rgba(255,250,240,.72);--accent:#ffd36b;--coral:#ff6f61;--glass:rgba(255,255,255,.14);--line:rgba(255,255,255,.22)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 html{touch-action:manipulation}
-body{margin:0;background-color:var(--bg);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.app{background-image:radial-gradient(120% 70% at 50% 0%,rgba(255,255,255,.18) 0%,transparent 60%);height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 8px 12px}
 /* 아이폰 상단: Safari 26+ 는 theme-color 를 무시하고, 위 가장자리에 닿는 고정 요소의 색으로 상태 표시줄을 칠한다.
-   그런 요소가 없으면 위쪽을 반투명하게 흐린다. 페이지 배경색과 같은 불투명 띠를 맨 위에 둬서 흐림 대신 단색이 되게 한다. */
+   그런 요소가 없으면 위쪽을 반투명하게 흐린다. 페이지 배경색과 같은 불투명 띠를 맨 위에 둬서 흐림 대신 단색이 되게 한다.
+   위쪽 흰 광채는 body 가 아닌 .app 에 둬서 상태 표시줄 영역은 단색으로 둔다. */
 .safe-top{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background-color:inherit;background-image:none;z-index:2147483000;pointer-events:none}
-html.touch .themes button{min-height:44px}
-html.touch .snd{min-height:40px}
-header{width:100%;max-width:460px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
-h1{font:22px/1.05 Jua,sans-serif;margin:0;color:var(--sand)}
-h1 small{display:block;font:13px/1.3 "Gowun Dodum",sans-serif;color:var(--sub)}
-.score{text-align:center;font:40px/1 Jua,sans-serif;text-shadow:0 3px 0 rgba(0,0,0,.25)}
-.score small{display:block;font:13px/1.4 "Gowun Dodum",sans-serif;color:var(--sub)}
-.next{justify-self:end;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
-.snd{font:13px "Gowun Dodum",sans-serif;min-height:32px;padding:0 10px;margin:0;border-radius:999px;background:rgba(255,255,255,.14);color:var(--ink);box-shadow:none}
-.snd[aria-pressed=false]{opacity:.6}
-.inst{background:var(--sand);color:#2a1d10;font-weight:700}
-.snd{white-space:nowrap}.next{white-space:nowrap}
-@media (max-width:420px){header{grid-template-columns:auto 1fr auto;gap:6px}.next{gap:4px}.snd{padding:0 8px}.next canvas{width:38px;height:38px}.score{font-size:32px}}
-.inst[hidden],.tip[hidden]{display:none}
-.tip{position:fixed;z-index:5;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);width:min(320px,90vw);background:#fff;color:#2a1d10;border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px;line-height:1.5;text-align:center}
+body{margin:0;background-color:var(--bg);background-image:radial-gradient(90% 50% at 50% 110%,rgba(0,0,0,.28) 0%,transparent 70%);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);transition:background-color .4s}
+.app{background-image:radial-gradient(120% 60% at 50% 0%,rgba(255,255,255,.2) 0%,transparent 60%);height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 10px 12px}
+/* HUD: 360px 폭에서도 한 줄 */
+.hud{width:100%;max-width:460px;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:8px}
+.pill{display:flex;align-items:center;justify-content:center;border:0;margin:0;padding:0;color:var(--ink);background:var(--glass);box-shadow:inset 0 0 0 1.5px var(--line),0 3px 0 rgba(0,0,0,.18);cursor:pointer;font:15px Jua,sans-serif}
+.pill:active{transform:translateY(2px);box-shadow:inset 0 0 0 1.5px var(--line)}
+.pill:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#menu{height:48px;padding:0 10px 0 5px;gap:2px;border-radius:999px}
+#menu canvas{width:38px;height:38px}
+#menu svg{width:14px;height:14px;opacity:.8}
+.scorebox{text-align:center;line-height:1}
+.scorebox .ttl{display:block;font:13px/1.2 Jua,sans-serif;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#score{display:inline-block;font:36px/1.05 Jua,sans-serif;text-shadow:0 3px 0 rgba(0,0,0,.25);font-variant-numeric:tabular-nums}
+#score.bump{animation:bump .28s ease-out}
+@keyframes bump{40%{transform:scale(1.18)}}
+.scorebox .best{display:block;font-size:12px;color:var(--sub)}
+.nextbox{position:relative;width:54px;height:54px;border-radius:50%;background:var(--glass);box-shadow:inset 0 0 0 1.5px var(--line);display:grid;place-items:center}
+.nextbox canvas{width:46px;height:46px}
+.nextbox small{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);font:11px/1 Jua,sans-serif;padding:3px 7px;border-radius:999px;background:var(--accent);color:#3a2a10;white-space:nowrap}
+#inst{height:44px;padding:0 12px;border-radius:999px;background:var(--accent);color:#3a2a10;font-size:14px;white-space:nowrap}
+#inst[hidden],.tip[hidden]{display:none}
+.tip{position:fixed;z-index:6;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);width:min(320px,90vw);background:#fff;color:#2a1d10;border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px;line-height:1.5;text-align:center}
 .tip b{font-weight:700}
-.next canvas{width:46px;height:46px;border-radius:50%;background:var(--glass)}
+@media (max-width:380px){.hud{gap:5px}#inst{padding:0 9px}#menu{padding:0 6px 0 4px}#menu svg{display:none}}
+#snd{width:44px;height:44px;border-radius:50%}
+#snd svg{width:22px;height:22px}
+#snd .x{display:none}#snd[aria-pressed=false] .x{display:block}#snd[aria-pressed=false] .w{display:none}#snd[aria-pressed=false]{opacity:.65}
 .stage{flex:1;width:100%;display:flex;justify-content:center;align-items:center;min-height:0;overflow:hidden}
 .tank{position:relative}
-#c{display:block;border-radius:18px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 0 0 2px rgba(255,255,255,.2);touch-action:none;cursor:crosshair}
-.chain{width:100%;max-width:460px;display:flex;gap:2px;overflow-x:auto;padding:6px 8px;border-radius:999px;background:rgba(0,0,0,.2);scrollbar-width:none}
-.chain div{flex:none;display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.1;color:var(--sub)}
-.chain canvas{width:32px;height:32px}
-.ov{position:absolute;inset:0;display:none;place-items:center;background:rgba(3,25,30,.55);backdrop-filter:blur(3px);border-radius:18px}
+#c{display:block;border-radius:22px;box-shadow:0 14px 34px rgba(0,0,0,.35),0 0 0 4px rgba(255,255,255,.16),0 0 0 7px rgba(0,0,0,.12);touch-action:none;cursor:crosshair}
+/* 진화 사슬: 아직 못 만든 단계는 실루엣 */
+.chain{width:100%;max-width:460px;display:flex;justify-content:space-between;align-items:center;gap:0;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.1)}
+.chain canvas{flex:none;width:30px;height:30px;transition:transform .2s}
+.chain canvas.now{transform:scale(1.25);filter:drop-shadow(0 0 4px var(--accent))}
+.ov{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);border-radius:22px}
 .ov.on{display:grid}
-.card{background:#0b3d45;border:2px solid rgba(255,255,255,.15);border-radius:20px;padding:22px 26px;text-align:center;max-width:300px}
-.card h2{font:30px/1.1 Jua,sans-serif;margin:0 0 6px;color:var(--sand)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:20px 26px;text-align:center;max-width:300px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.card h2{font:28px/1.1 Jua,sans-serif;margin:0 0 6px;color:var(--accent)}
 .card p{margin:4px 0;color:var(--sub)}
-.card b{font:34px Jua,sans-serif;color:var(--ink)}
-button{font:20px Jua,sans-serif;min-height:48px;padding:0 26px;margin-top:14px;border:0;border-radius:999px;background:var(--coral);color:#fff;box-shadow:0 4px 0 #b8443a;cursor:pointer}
-button:focus-visible{outline:3px solid var(--sand);outline-offset:3px}
-button:active{transform:translateY(2px);box-shadow:0 2px 0 #b8443a}
-.themes{width:100%;max-width:460px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px}
-.themes button{font:15px Jua,sans-serif;min-height:36px;padding:0 6px;white-space:nowrap;margin:0;border-radius:999px;background:rgba(255,255,255,.12);color:var(--ink);box-shadow:none;border:2px solid transparent}
-.themes button[aria-pressed=true]{background:var(--sand);color:#2a1d10;border-color:#fff}
-.hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:14px;background:rgba(0,0,0,.35);padding:6px 14px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
-@media (max-height:520px){.themes,.chain{display:none}.app{gap:4px;padding-top:4px}.score{font-size:28px}}
-@media (orientation:landscape) and (max-height:520px){.app{display:grid;grid-template-columns:260px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-items:start}header{grid-column:1;max-width:260px;grid-template-columns:1fr;justify-items:start}.next{justify-self:start}.stage{grid-column:2;grid-row:1/3;height:100%;width:100%}.themes{display:grid;grid-column:1;max-width:260px;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card b{font:40px Jua,sans-serif;color:var(--ink)}
+.cta{font:20px Jua,sans-serif;min-height:52px;padding:0 30px;margin-top:14px;border:0;border-radius:999px;background:var(--coral);color:#fff;box-shadow:0 5px 0 #b8443a;cursor:pointer}
+.cta:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.cta:active{transform:translateY(3px);box-shadow:0 2px 0 #b8443a}
+.hint{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:14px;background:rgba(0,0,0,.4);padding:7px 14px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+/* 테마 바텀시트 */
+.sheet{position:fixed;inset:0;z-index:5;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
+.sheet.on{display:flex}
+.panel{width:100%;max-width:480px;background:var(--card);border-radius:26px 26px 0 0;padding:10px 14px max(18px,calc(env(safe-area-inset-bottom) + 14px));box-shadow:0 -10px 30px rgba(0,0,0,.35);animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.panel .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 8px}
+.panel h3{margin:0 0 10px;font:18px Jua,sans-serif;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tcard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 10px;margin:0;border:0;border-radius:18px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 2px transparent;color:var(--ink);cursor:pointer;font:15px Jua,sans-serif;min-height:44px}
+.tcard canvas{width:100%;max-width:120px;aspect-ratio:2/1.15;border-radius:12px}
+.tcard small{font:12px "Gowun Dodum",sans-serif;color:var(--sub);white-space:nowrap}
+.tcard[aria-pressed=true]{background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 2px var(--accent)}
+.tcard:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* 낮은 화면(Flip 커버, 가로) */
+@media (max-height:520px){.chain{display:none}.app{gap:4px;padding-top:4px}#score{font-size:28px}.scorebox .ttl{display:none}}
+@media (orientation:landscape) and (max-height:520px){.app{display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start;gap:8px 12px}
+ .hud{grid-column:1;grid-template-columns:1fr 1fr;justify-items:center;row-gap:12px}.scorebox{grid-column:1/3;grid-row:1}.scorebox .ttl{display:block}
+ .stage{grid-column:2;grid-row:1/3;height:100%}.panel{border-radius:26px;margin-bottom:auto;margin-top:auto;max-width:560px}.sheet{align-items:center}.tcard canvas{max-width:90px}}
 </style>
 </head>
 <body>
 <div class="safe-top" aria-hidden="true"></div>
 <div class="app">
-  <header>
-    <h1><span id="ttl">Sink &amp; Rise</span><small>최고 <span id="best">0</span></small></h1>
-    <div class="score"><span id="score">0</span><small>점수</small></div>
-    <div class="next"><button class="snd inst" id="inst" type="button" hidden>설치</button><button class="snd" id="snd" type="button" aria-pressed="true">소리 켬</button>다음<canvas id="nx" width="92" height="92"></canvas></div>
+  <header class="hud">
+    <button class="pill" id="menu" type="button" aria-haspopup="dialog" aria-label="테마 바꾸기"><canvas id="ticon" width="76" height="76"></canvas><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="scorebox"><span class="ttl" id="ttl">Sink &amp; Rise</span><span id="score">0</span><span class="best">최고 <span id="best">0</span></span></div>
+    <div class="nextbox" aria-label="다음 아이템"><canvas id="nx" width="92" height="92"></canvas><small>다음</small></div>
+    <button class="pill" id="inst" type="button" hidden>설치</button>
+    <button class="pill" id="snd" type="button" aria-pressed="true" aria-label="소리"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="w" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
   </header>
-  <div class="themes" id="themes" role="group" aria-label="테마 고르기"></div>
   <div class="stage" id="stage">
     <div class="tank" id="tank"><canvas id="c"></canvas>
-    <div class="hint" id="hint">좌우로 끌어서 고르고, 손을 떼면 떨어져요</div>
+    <div class="hint" id="hint">좌우로 끌고, 손을 떼면 떨어져요</div>
     <div class="ov" id="ov"><div class="card" id="card">
       <h2 id="ovt">수조가 넘쳤어요</h2>
       <p>이번 점수</p><b id="fs">0</b>
       <p id="fb"></p>
-      <button id="again">다시 하기</button>
+      <button class="cta" id="again" type="button">다시 하기</button>
     </div></div></div>
   </div>
-  <div class="chain" id="chain"></div>
+  <div class="chain" id="chain" aria-label="진화 순서"></div>
 </div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"><div class="panel"><div class="grab"></div><h3 id="sheetT">테마 고르기</h3><div class="grid" id="themes" role="group"></div></div></div>
 <script src="vendor/matter.min.js"></script>
 <script src="src/data.js"></script>
 <script src="src/game.js"></script>
