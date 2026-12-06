@@ -80,14 +80,17 @@ function face(g,r,o,mood){// 눈·입·볼터치는 기존 버전 그대로 (작
 // 장식에 눈을 안 넣은 단계도 같은 얼굴 규칙: [크기 비율, 세로 위치] 또는 null(얼굴 없음)
 // 눈이 원래 없던 단계는 그대로 둔다 (기존 버전 유지)
 const FACE_FILL={};
-function ball(g,t,r,alpha=1,ang=0,mood=''){const d=T[t];g.save();g.globalAlpha=alpha;
+// 공 그리기는 세 겹: 몸통(똑바로) → 무늬(공과 같이 회전) → 그늘·얼굴·외곽선(똑바로).
+// 화면의 공은 겹마다 미리 그려 둔 그림(sprite)을 찍고, 미리보기·사슬 등은 ball()로 바로 그린다.
+function ballBody(g,t,r){const d=T[t],a=g.globalAlpha;
  const clear=th.cl[t]!==undefined;
  // 몸통: 유리 느낌 없이 말랑한 무광. 위는 살짝 밝게, 아래는 살짝 어둡게
  const gr=g.createLinearGradient(0,-r,0,r);
  gr.addColorStop(0,shade(d.c,.14));gr.addColorStop(.55,d.c);gr.addColorStop(1,shade(d.c,-.14));
  g.beginPath();g.arc(0,0,r,0,7);
- if(clear){g.globalAlpha=alpha*th.cl[t]}
- g.fillStyle=gr;g.fill();g.globalAlpha=alpha;
+ if(clear){g.globalAlpha=a*th.cl[t]}
+ g.fillStyle=gr;g.fill();g.globalAlpha=a}
+function ballDeco(g,t,r,ang){const d=T[t];
  faceReq=null;
  g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();g.rotate(ang);
  if(themeId!=='sea'){({star:decoStar,bread:decoBread,cloud:decoCloud,fruit:decoFruit,ball:decoBall})[themeId](g,t,r,d.c)}else switch(t){
@@ -103,18 +106,30 @@ function ball(g,t,r,alpha=1,ang=0,mood=''){const d=T[t];g.save();g.globalAlpha=a
  case 9:g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=r*.05;g.beginPath();g.arc(0,0,r*.92,Math.PI*.15,Math.PI*.55);g.stroke();eyes(g,r*.55,'o');break;
  case 10:{g.fillStyle='rgba(30,90,120,.55)';g.beginPath();g.ellipse(-r*.05,r*.1,r*.45,r*.24,0,0,7);g.fill();g.beginPath();g.moveTo(r*.35,r*.08);g.lineTo(r*.62,-r*.12);g.lineTo(r*.58,r*.3);g.closePath();g.fill();g.fillStyle='#fff';g.beginPath();g.arc(-r*.28,r*.05,r*.04,0,7);g.fill();
   for(let i=0;i<6;i++){g.strokeStyle=`hsla(${i*60},90%,70%,.6)`;g.lineWidth=r*.05;g.beginPath();g.arc(0,0,r*.93,i*1.05,i*1.05+.9);g.stroke()}break}}
- g.restore();
+ g.restore();return faceReq}
+function ballTop(g,t,r,mood,fr){const d=T[t],clear=th.cl[t]!==undefined;
  // 공통 음영: 아래쪽만 부드러운 그늘 (반사광·광택 없음)
  g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();
  const sh=g.createRadialGradient(0,-r*.35,r*.55,0,-r*.1,r*1.25);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(20,10,40,.14)');g.fillStyle=sh;g.fillRect(-r,-r,2*r,2*r);
  g.restore();
  // 얼굴 (항상 똑바로)
- let fr=faceReq;const ff=FACE_FILL[themeId],ov=ff==='skip'?null:(ff||{})[t];
+ const ff=FACE_FILL[themeId],ov=ff==='skip'?null:(ff||{})[t];
  if(!fr&&ov){fr={s:r*ov[0],dy:ov[1]*r}}
  if(fr){g.save();g.translate(0,fr.dy||0);face(g,fr.s,fr.o,mood==='worry'?'':mood);g.restore()}
  // 외곽선: 테마 공통 두께
  {g.strokeStyle=clear?'rgba(255,255,255,.75)':shade(d.c,-.5);g.lineWidth=Math.max(1.6,r*.065);g.beginPath();g.arc(0,0,r*(1-.032),0,7);g.stroke()}
- g.restore()}
+ }
+function ball(g,t,r,alpha=1,ang=0,mood=''){g.save();g.globalAlpha=alpha;ballBody(g,t,r);const fr=ballDeco(g,t,r,ang);ballTop(g,t,r,mood,fr);g.restore()}
+/* 미리 그린 그림(sprite): 테마·단계·화면 배율이 같으면 다시 쓰고, 바뀌면 버린다 */
+const SPR=new Map();let sprKey=''; // 메모리: 단계당 그림 3장(몸통·무늬·얼굴), 깜빡임·웃음 얼굴은 잠깐이라 직접 그림
+function sprite(kind,t,mood){const k=themeId+'|'+scale+'|'+dpr;if(k!==sprKey){SPR.clear();sprKey=k}
+ const id=kind+t+mood;let s=SPR.get(id);if(s)return s;
+ const r=T[t].r,px=scale*dpr,half=Math.ceil(r*px)+2,c=document.createElement('canvas');c.width=c.height=half*2;
+ const g=c.getContext('2d');g.translate(half,half);g.scale(px,px);
+ if(kind==='b')ballBody(g,t,r);else if(kind==='d')s={c,half,px,fr:ballDeco(g,t,r,0)};else ballTop(g,t,r,mood,sprite('d',t,'').fr);
+ if(!s)s={c,half,px};SPR.set(id,s);return s}
+function stamp(s){ctx.drawImage(s.c,-s.half/s.px,-s.half/s.px,s.c.width/s.px,s.c.height/s.px)}
+function drawBallFast(t,r,ang,mood){if(mood&&mood!=='worry'){ball(ctx,t,r,1,ang,mood);return}const k=r/T[t].r;ctx.save();ctx.scale(k,k);stamp(sprite('b',t,''));ctx.rotate(ang);stamp(sprite('d',t,''));ctx.rotate(-ang);stamp(sprite('t',t,''));ctx.restore()}
 
 /* ---------- 물리 ---------- */
 const engine=Engine.create({positionIterations:10,velocityIterations:8});
@@ -289,7 +304,7 @@ function draw(now){ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
  // 공
  for(const b of balls){const r=T[b.tier].r*(1+b.pop*.18);const ph=(now/1000+b.id*.73)%4.2;const mood=b.pop>0||simT-b.born<500&&b.born>0&&b.merged?'happy':ph<.13?'blink':(b.position.y-r<DANGER+30&&dangerT>0?'worry':'');
   // 살짝 눌리는 squash: 합쳐진 직후 통통
-  const sq=1+b.pop*.08;ctx.save();ctx.translate(b.position.x,b.position.y);ctx.scale(sq,2-sq);ball(ctx,b.tier,r,1,b.angle,mood);ctx.restore()}
+  const sq=1+b.pop*.08;ctx.save();ctx.translate(b.position.x,b.position.y);ctx.scale(sq,2-sq);if(window.NO_SPRITE)ball(ctx,b.tier,r,1,b.angle,mood);else drawBallFast(b.tier,r,b.angle,mood);ctx.restore()}
  // 효과
  for(const p of fx){ctx.globalAlpha=Math.max(0,p.l);if(p.txt){ctx.font='bold 22px Jua,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.35)';ctx.strokeText(p.txt,p.x,p.y);ctx.fillStyle='#fff';ctx.fillText(p.txt,p.x,p.y)}else if(p.ring){ctx.strokeStyle=p.c;ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x,p.y,p.ring*(1.6-p.l*.6),0,7);ctx.stroke()}else{ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.l,0,7);ctx.fill()}}ctx.globalAlpha=1}
 
