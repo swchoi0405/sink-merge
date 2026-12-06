@@ -338,7 +338,8 @@ function buildSheet(){for(const b of $('themes').children)sheetCard(b.querySelec
 let askT=0;
 function restartAsk(on){clearTimeout(askT);$('restart').classList.toggle('ask',on);$('askTip').hidden=!on;$('restart').setAttribute('aria-label',on?'한 번 더 누르면 처음부터':'다시 시작');if(on)askT=setTimeout(()=>restartAsk(false),3000)}
 $('restart').addEventListener('click',()=>{if(!$('restart').classList.contains('ask')){restartAsk(true);return}restartAsk(false);saveBest();$('best').textContent=best;reset()});
-function openSheet(on){paused=on;$('sheet').classList.toggle('on',on);if(on){buildSheet();($('themes').querySelector('[aria-pressed=true]')||$('themes').firstChild).focus()}else $('menu').focus()}
+function openSheet(on){paused=on;$('sheet').classList.toggle('on',on);if(on){buildSheet();($('themes').querySelector('[aria-pressed=true]')||$('themes').firstChild).focus()}else if(lastKey)$('menu').focus();else document.activeElement?.blur?.()} // 손가락으로 닫으면 메뉴 버튼에 포커스 테두리를 남기지 않음
+let lastKey=false;addEventListener('keydown',()=>lastKey=true,true);addEventListener('pointerdown',()=>lastKey=false,true);
 $('menu').addEventListener('click',()=>openSheet(true));
 $('sheet').addEventListener('click',e=>{const b=e.target.closest('.tcard');if(b){setTheme(b.dataset.t);openSheet(false)}else if(e.target===$('sheet'))openSheet(false)});
 addEventListener('keydown',e=>{if(!$('sheet').classList.contains('on'))return;
