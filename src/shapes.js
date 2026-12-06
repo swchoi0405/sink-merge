@@ -65,16 +65,17 @@ fruit:[
  {rx:1.2,ry:.92,j:.06,seed:9,egg:.05},             // 두리안: 가시 타원
  [{rx:1.28,ry:.82,j:.03,seed:11},{y:-.88,rx:.13,ry:.22,c:'#4d8a3a',front:1}]], // 호박: 납작한 몸 + 꼭지
 ball:[
- 'C',                                              // 쇠구슬: 원
- [{y:-.2,rx:.85,ry:.8,egg:-.65},{y:.62,rx:.4,ry:.36,c:'#e9b070',front:1}], // 셔틀콕: 깃털 고깔 + 코르크
- [{rx:1,ry:.85,egg:-.6},{y:-.88,rx:.12,ry:.3,c:'#8a5a3a'}], // 팽이: 아래가 뾰족 + 손잡이
+ 'C',                                              // 쇠구슬
+ {rx:1.2,ry:.85,flat:.28},                         // 말랑 공: 눌려서 퍼진 젤리 공
+ 'C',                                              // 골프공
  {rx:1.3,ry:.5,n:2.6},                             // 하키 퍽: 납작한 원판 옆모습
- [ci(0,.3,.72),ci(0,-.6,.44)],                     // 오뚝이: 큰 몸 + 작은 머리
+ 'C',                                              // 테니스공  (규칙: 바로 옆 단계끼리는 같은 모양 금지, 한 칸 건너면 허용)
  {rx:1.4,ry:.85,prof:.85},                         // 럭비공: 가운데 통통, 끝이 뾰족
- {rx:1.12,ry:.9,flat:.2},                          // 비치볼: 바닥이 눌린 공
- {rx:1.05,ry:.97,j:.05,seed:17},                   // 비눗방울: 일렁
+ 'C',                                              // 비치볼
+ [ci(-.28,.15,.72),ci(.5,-.35,.45)],               // 비눗방울: 크고 작은 방울 둘이 붙음
  [{rx:.9,ry:1.08,egg:-.18},{y:1.12,rx:.13,ry:.12}],// 풍선: 아래가 좁음 + 매듭
- [{x:-.55,y:.1,rx:.6,ry:.7,egg:-.15},{x:.55,y:.1,rx:.6,ry:.7,egg:-.15},{y:-.45,rx:.6,ry:.7,egg:-.15}], // 풍선 다발
+ [{y:-.4,rx:.55,ry:.66,egg:-.15},{x:-.62,y:-.12,rx:.5,ry:.6,egg:-.15,rot:-.3,c:'#7fc8ff'},{x:.62,y:-.12,rx:.5,ry:.6,egg:-.15,rot:.3,c:'#ffd166'},
+  {y:.95,rx:.12,ry:.1,c:'#ff8fa3',front:1},{line:[[-.78,.45],[0,.92]],lc:'#8d8d99'},{line:[[0,.27],[0,.92]],lc:'#8d8d99'},{line:[[.78,.45],[0,.92]],lc:'#8d8d99'}], // 풍선 다발: 색 다른 풍선 셋 + 모인 줄 + 리본
  [{y:-.15,rx:1,ry:1.05,egg:-.35},{y:1.05,rx:.3,ry:.2,n:3,c:'#9a6a3a',front:1}]], // 열기구: 풍선 + 바구니
 cloud:[
  {j:.1,seed:12},                                   // 우박: 울퉁불퉁 덩어리
@@ -90,7 +91,7 @@ cloud:[
  arcP(10,1.05,2.6,.4,.4,true,{c:'#ff9aa8',dy:-.55}).concat(...['#ffc58a','#fff08a','#a8e6a1','#9fd0ff'].map((c,k)=>arcP(10,1.05-.08*(k+1)+.08*2,2.6,.08,.08,true,{c,dy:-.55,nophys:1,front:0}))).concat([{x:-.6,y:.35,rx:.5,ry:.45},{x:0,y:.15,rx:.62,ry:.55},{x:.6,y:.35,rx:.5,ry:.45},{y:.55,rx:1.05,ry:.28,n:2.5}])] // 무지개 구름: 무지개 + 구름
 };
 // 아이템을 바꾼 칸: 원래 그림(deco)이 다른 물건용이라 새 그림이 나올 때까지 무늬 없이 얼굴만 그린다
-const PLAIN={sea:[4,6,8,10],star:[1,3,4,8],bread:[6],fruit:[1,3,4,5,7,8],ball:[1,2,3,4,5,9],cloud:[1,5,6,10]};
+const PLAIN={sea:[4,6,8,10],star:[1,3,4,8],bread:[6],fruit:[1,3,4,5,7,8],ball:[1,3,5,9],cloud:[1,5,6,10]};
 // 조각 하나 → 볼록 다각형 점 목록
 function shapePart(o){
  if(o.pts)return hull(o.pts);
@@ -126,7 +127,7 @@ function buildShape(spec){
  // 색이 따로 있는 조각(c)은 덧붙이(고리·꼭지·잎·바구니 등): front 면 몸 위, 아니면 몸 뒤에 그린다
  const main=[],back=[],front=[];specs.forEach((o,i)=>{if(!o.c)main.push(parts[i]);else(o.front?front:back).push({v:parts[i],c:o.c})});
  all.filter(o=>o.nophys).forEach((o,i)=>back.push({v:decoN[i],c:o.c,flat:1}));
- const lines=lines0.map(o=>o.line.map(([x,y])=>({x:(x-cx)*k,y:(y-cy)*k}))); // 골·주름 같은 선 (그림만)
+ const lines=lines0.map(o=>Object.assign(o.line.map(([x,y])=>({x:(x-cx)*k,y:(y-cy)*k})),{lc:o.lc})); // 골·주름·풍선 줄 같은 선 (그림만, 충돌 없음)
  return{parts,main,back,front,lines,R,hw,hb,top}}
 const SHAPES={};for(const id in SHAPE_SPECS)SHAPES[id]=SHAPE_SPECS[id].map(buildShape);
 // 그리기용 path (단위 모양을 r배, ang만큼 돌려서)
