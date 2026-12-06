@@ -293,13 +293,13 @@ function draw(now){ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
 function fit(){const st=$('stage');const aw=st.clientWidth-4,ah=st.clientHeight-4;let w=Math.min(aw,460,ah*W/H);scale=w/W;dpr=window.devicePixelRatio||1;cv.style.width=w+'px';cv.style.height=w*H/W+'px';$('tank').style.width=w+'px';$('tank').style.height=w*H/W+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(w*H/W*dpr)}
 const ro=new ResizeObserver(fit);ro.observe($('stage'));
 const toX=e=>{const rc=cv.getBoundingClientRect();return(e.clientX-rc.left)/rc.width*W};
-let down=false;
+let down=false,pid=null; // 첫 손가락(pointerId)만 조준·투하. 두 번째 손가락은 무시
 addEventListener('pointerdown',audioStart);addEventListener('keydown',audioStart);
 $('snd').addEventListener('click',()=>setSound(!soundOn));
-cv.addEventListener('pointerdown',e=>{down=true;aimX=toX(e);cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')aimX=toX(e)});
-cv.addEventListener('pointerup',e=>{if(down){aimX=toX(e);down=false;drop()}});
-cv.addEventListener('pointercancel',()=>down=false);
+cv.addEventListener('pointerdown',e=>{if(down)return;down=true;pid=e.pointerId;aimX=toX(e);cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(down?e.pointerId===pid:e.pointerType==='mouse')aimX=toX(e)});
+cv.addEventListener('pointerup',e=>{if(down&&e.pointerId===pid){aimX=toX(e);down=false;pid=null;drop()}});
+cv.addEventListener('pointercancel',e=>{if(e.pointerId===pid){down=false;pid=null}});
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('button'))return;if(e.key==='ArrowLeft')aimX-=14;else if(e.key==='ArrowRight')aimX+=14;else if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();drop()}aimX=Math.max(0,Math.min(W,aimX))});
 $('again').addEventListener('click',reset);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveBest();if(ac&&ac.state==='running')ac.suspend()}else if(soundOn&&ac)audioStart()});
