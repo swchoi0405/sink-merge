@@ -13,6 +13,11 @@ const arcP=(n,R,span,t0,t1,up,o={})=>{const p=[],dy=o.dy||0,sg=up?1:-1,pt=(ph,rr
  const th=f=>t0+(t1-t0)*Math.pow(Math.sin(Math.PI*f),.7);
  for(let i=0;i<n;i++){const f0=i/n,f1=(i+1)/n,a0=-span/2+span*f0,a1=-span/2+span*f1;
   p.push(Object.assign({pts:[pt(a0,R+th(f0)/2),pt(a1,R+th(f1)/2),pt(a1,R-th(f1)/2),pt(a0,R-th(f0)/2)]},o,{dy:undefined}))}return p};
+// 고리(도넛): 가운데가 빈 고리를 볼록 사각형 n칸으로. 안쪽 반지름 ri, 바깥 ro
+const ringP=(n,ri,ro)=>{const p=[];for(let i=0;i<n;i++){const a0=i/n*Math.PI*2,a1=(i+1)/n*Math.PI*2,P=(a,r)=>({x:Math.cos(a)*r,y:Math.sin(a)*r});p.push({pts:[P(a0,ro),P(a1,ro),P(a1,ri),P(a0,ri)]})}return p};
+// 나선 팔(은하): 가운데에서 바깥으로 돌며 가늘어지는 띠. ph 시작 각도
+const armP=(ph,n=22)=>{const p=[],at=k=>{const f=k/n,th=ph+f*Math.PI*1.1,rho=.5+.75*f,w=.42*(1-f)+.08;return[{x:Math.cos(th)*(rho+w/2),y:Math.sin(th)*(rho+w/2)},{x:Math.cos(th)*(rho-w/2),y:Math.sin(th)*(rho-w/2)}]};
+ for(let k=0;k<n;k++){const a=at(k),b=at(k+1);p.push({pts:[a[0],b[0],b[1],a[1]]})}return p};
 // 머리(원) + 꼬리 끝 한 점을 감싼 물방울꼴 (혜성)
 const tearP=(hx,hy,hr,tx,ty,o={})=>{const q=[{x:tx,y:ty}];for(let i=0;i<24;i++){const a=i/24*Math.PI*2;q.push({x:hx+Math.cos(a)*hr,y:hy+Math.sin(a)*hr})}return Object.assign({pts:q},o)};
 // 결정(사용자 12-06): 처음 아이템·그림을 살리고 모양은 원에 가깝게 살짝만 실제 느낌. 바로 옆 단계끼리 같은 모양 금지(한 칸 건너면 허용)
@@ -40,14 +45,14 @@ star:[
  [ci(0,0,.85),{rx:1.5,ry:.24,rot:-.3,c:'#ecd9a6'}],// 고리 행성: 몸 뒤로 지나가는 고리
  'C',                                              // 적색거성
  {rx:1.2,ry:.9,j:.07,seed:9},                      // 행성상 성운
- {rx:1.3,ry:.8,prof:.7,rot:-.2}],                  // 은하: 살짝 납작한 원반
+ [ci(0,0,.62)].concat(armP(0),armP(Math.PI))],     // 은하: 둥근 가운데 + 휘감는 나선 팔 두 개
 bread:[
  {rx:.75,ry:1.05,egg:.3},                          // 깨알: 씨앗 물방울꼴
  {rx:1.08,ry:.95,egg:.45,flat:.3},                 // 초코칩: 살짝 뾰족, 바닥 평평
  'C',                                              // 반죽 공
  {rx:1.2,ry:.85,flat:.35},                         // 찹쌀떡: 퍼진 떡
  [{y:-.3,rx:1.2,ry:.4,n:2.4},{rx:1.05,ry:.2,n:3,c:'#fff4e0'},{y:.3,rx:1.2,ry:.4,n:2.4}], // 마카롱 옆모습
- 'C',                                              // 도넛
+ ringP(32,.36,1),                                  // 도넛: 가운데 구멍이 뚫린 고리 (작은 건 구멍에 쏙)
  {rx:1.12,ry:.92,flat:.25},                        // 단팥빵: 바닥이 평평한 빵
  'C',                                              // 멜론빵
  [{y:.12,rx:1.05,ry:.85,flat:.25},{y:-.68,rx:.42,ry:.38}], // 브리오슈: 몸통 + 머리
