@@ -1,0 +1,8 @@
+{
+  "name": "sink-merge",
+  "private": true,
+  "description": "작을수록 무거운 머지 퍼즐 웹 게임 (vanilla JS, 빌드 도구 없음)",
+  "scripts": {
+    "test": "node --test"
+  }
+}
