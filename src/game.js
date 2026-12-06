@@ -133,7 +133,7 @@ const wallOpt={isStatic:true,friction:.1};
 Composite.add(world,[Bodies.rectangle(W/2,H+40,W+200,80,wallOpt),Bodies.rectangle(-40,H/2-300,80,H*2,wallOpt),Bodies.rectangle(W+40,H/2-300,80,H*2,wallOpt)]);
 let balls=[],simT=0;
 // 모양 몸체: 원이면 원, 아니면 볼록 조각들의 합(compound). x,y 는 모양의 기준점(넓이 무게중심)
-function makeBody(t,x,y){const S=SHAPES[themeId][t],r=T[t].r,o={density:.001,restitution:.12,friction:.06,frictionStatic:.15,frictionAir:.01};let b;
+function makeBody(t,x,y){const S=SHAPES[themeId][t],r=T[t].r,o=Object.assign({density:.001},material(themeId,t));let b;
  if(S.circle)b=Bodies.circle(x,y,r,o);else{const ps=S.parts.map(v=>{const vv=v.map(q=>({x:x+q.x*r,y:y+q.y*r}));const c=Vertices.centre(vv);return Bodies.fromVertices(c.x,c.y,[vv],o)});b=ps.length>1?Body.create(Object.assign({parts:ps},o)):ps[0]}
  b.off={x:b.position.x-x,y:b.position.y-y};Body.setMass(b,MASSES[t]);b.tier=t;return b}
 // 그릴 때 기준점 (몸체 무게중심에서 돌아간 만큼 되돌림)
@@ -152,7 +152,7 @@ try{best=+localStorage.getItem('sinkrise-best')||0}catch(e){}
 $('best').textContent=best;
 // 나오는 순서 규칙: 첫 공은 늘 가장 작은 단계, 다음 공은 바로 전 공보다 최대 한 단계만 클 수 있다 (1→3 같은 건너뛰기 없음)
 let lastSpawn=-1,seenMax=0;
-function rollTier(){const cap=Math.min(DIFF.weights.length-1,Math.max(DIFF.minCap,maxTier),lastSpawn+1);const w=DIFF.weights.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;let r=w.length-1;for(let i=0;i<w.length;i++){if((x-=w[i])<0){r=i;break}}lastSpawn=r;return r}
+function rollTier(){const W=(THEME_RULES[themeId]||{}).w||DIFF.weights;const cap=Math.min(W.length-1,Math.max(DIFF.minCap,maxTier),lastSpawn+1);const w=W.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;let r=w.length-1;for(let i=0;i<w.length;i++){if((x-=w[i])<0){r=i;break}}lastSpawn=r;return r}
 let aimX=W/2;
 function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);markSeen(hold.t);next=rollTier();drawNext()}
 function reset(){for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
@@ -245,10 +245,13 @@ function processMerges(){const dead=new Set();for(const[a,b]of pairs){if(dead.ha
 function saveBest(){if(score>best){best=score;try{localStorage.setItem('sinkrise-best',best)}catch(e){}}}
 function endGame(){over=true;saveBest();$('best').textContent=best;$('fs').textContent=score;$('fb').textContent=score>=best&&score>0?'새 최고 기록!':'최고 '+best;$('ov').classList.add('on');$('again').focus()}
 const STEP=1000/60;
-function step(){if(!over){simT+=STEP;Engine.update(engine,STEP);processMerges();
+// 만유인력(별 테마): 모든 쌍이 m1·m2/d² 로 서로 당김. 가까울 때 너무 세지지 않게 d² 에 (80px)² 를 더함
+function attract(G){for(let i=0;i<balls.length;i++){const a=balls[i];for(let j=i+1;j<balls.length;j++){const b=balls[j],dx=b.position.x-a.position.x,dy=b.position.y-a.position.y,d2=dx*dx+dy*dy+6400,d=Math.sqrt(d2),f=G*a.mass*b.mass/d2,fx=f*dx/d,fy=f*dy/d;
+ a.force.x+=fx;a.force.y+=fy;b.force.x-=fx;b.force.y-=fy}}}
+function step(){if(!over){simT+=STEP;const R=THEME_RULES[themeId]||{};if(R.G)attract(R.G);Engine.update(engine,STEP);processMerges();
  if(dropLock>0&&(dropLock-=STEP)<=0&&!hold){newHold();if(queued!==null){const a=aimX;aimX=queued;drop();aimX=a}}
  let danger=false;for(const b of balls){if(simT-b.born>1500&&b.bounds.min.y<DANGER){danger=true;break}}
- dangerT=danger?dangerT+STEP:Math.max(0,dangerT-STEP*2);if(dangerT>DIFF.dangerMs)endGame()}
+ dangerT=danger?dangerT+STEP:Math.max(0,dangerT-STEP*2);if(dangerT>((THEME_RULES[themeId]||{}).danger||DIFF.dangerMs))endGame()}
  for(const b of balls)if(b.pop>0)b.pop=Math.max(0,b.pop-.06);
  for(const p of fx){p.l-=.025;if(p.txt){p.y-=.8}else if(!p.ring){p.x+=p.vx;p.y+=p.vy;p.vy-=.03}}fx=fx.filter(p=>p.l>0)}
 
