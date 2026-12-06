@@ -123,7 +123,7 @@ const world=engine.world;
 const wallOpt={isStatic:true,friction:.1};
 Composite.add(world,[Bodies.rectangle(W/2,H+40,W+200,80,wallOpt),Bodies.rectangle(-40,H/2-300,80,H*2,wallOpt),Bodies.rectangle(W+40,H/2-300,80,H*2,wallOpt)]);
 let balls=[],simT=0;
-function makeBall(t,x,y){const d=T[t];const b=Bodies.circle(x,y,d.r,{density:.001,restitution:.12,friction:.06,frictionStatic:.15,frictionAir:.01});Body.setMass(b,MASSES[t]);b.tier=t;b.born=simT;b.pop=0;Composite.add(world,b);balls.push(b);return b}
+function makeBall(t,x,y){const d=T[t];const b=Bodies.circle(x,y,d.r,{density:.001,restitution:.12,friction:.06,frictionStatic:.15,frictionAir:.01});Body.setMass(b,MASSES[t]);markSeen(t);b.tier=t;b.born=simT;b.pop=0;Composite.add(world,b);balls.push(b);return b}
 let pairs=[];
 const onPairs=e=>{for(const p of e.pairs){const a=p.bodyA,b=p.bodyB;if(a.tier!==undefined&&a.tier===b.tier)pairs.push([a,b])}};
 Events.on(engine,'collisionStart',onPairs);Events.on(engine,'collisionActive',onPairs);
@@ -137,7 +137,7 @@ $('best').textContent=best;
 let lastSpawn=-1,seenMax=0;
 function rollTier(){const cap=Math.min(DIFF.weights.length-1,Math.max(DIFF.minCap,maxTier),lastSpawn+1);const w=DIFF.weights.slice(0,cap+1);let s=w.reduce((a,b)=>a+b),x=Math.random()*s;let r=w.length-1;for(let i=0;i<w.length;i++){if((x-=w[i])<0){r=i;break}}lastSpawn=r;return r}
 let aimX=W/2;
-function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);next=rollTier();drawNext()}
+function newHold(){hold={t:next};seenMax=Math.max(seenMax,hold.t);markSeen(hold.t);next=rollTier();drawNext()}
 function reset(){for(const b of balls)Composite.remove(world,b);balls=[];queued=null;dropLock=0;score=0;over=false;dangerT=0;maxTier=0;fx=[];pairs=[];$('score').textContent=0;lastSpawn=-1;seenMax=0;next=rollTier();newHold();$('ov').classList.remove('on')}
 function addScore(p){score+=p;const s=$('score');s.textContent=score;s.classList.remove('bump');void s.offsetWidth;s.classList.add('bump')}
 /* ---------- 소리: Web Audio로 즉석 합성한 오리지널 BGM + 효과음 ---------- */
@@ -274,7 +274,7 @@ const SCENES={
   ctx.fillStyle='#6aa83f';ctx.fillRect(0,H-14,W,14);ctx.strokeStyle='#4f8a2e';ctx.lineWidth=2;for(let x=4;x<W;x+=9){ctx.beginPath();ctx.moveTo(x,H-12);ctx.lineTo(x+3,H-22-(x*7)%8);ctx.stroke()}}};
 let VIG=null;
 function draw(now){ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
- if(Math.max(seenMax,maxTier)!==chainMax)drawChain();
+ if(themeId+seenTier()+'/'+maxTier!==chainKey)drawChain();
  SCENES[themeId](now);
  ctx.fillStyle=VIG||(VIG=(()=>{const v=ctx.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.5,H*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.22)');return v})());ctx.fillRect(0,0,W,H);
  // 위험선
@@ -310,12 +310,16 @@ addEventListener('pagehide',saveBest);
 
 function mini(c,t,size,mood){const g=c.getContext('2d');const s=c.width;g.clearRect(0,0,s,s);g.save();g.translate(s/2,s/2);ball(g,t,size,1,0,mood);g.restore()}
 function drawNext(){mini($('nx'),next,38)}
-// 진화 사슬: 이번 판에서 아직 나오거나 만들어지지 않은 단계는 실루엣으로 숨긴다
-let chainMax=-1;
-function drawChain(){const reach=Math.max(seenMax,maxTier);
+// 진화 사슬: 아직 나오거나 만들어지지 않은 단계는 실루엣으로 숨긴다
+// 테마마다 따로 기억하는 '만들어 본 가장 큰 단계'. 다른 테마에서 깬 단계가 여기서 보이지 않게
+let seen=Object.create(null);try{const o=JSON.parse(localStorage.getItem('merge-seen'));if(o&&typeof o==='object')for(const k of Object.keys(o))if(Object.prototype.hasOwnProperty.call(THEMES,k)&&Number.isInteger(o[k]))seen[k]=o[k]}catch(e){}
+const seenTier=()=>seen[themeId]??-1;
+function markSeen(t){if(seenTier()>=t)return;seen[themeId]=t;try{localStorage.setItem('merge-seen',JSON.stringify(seen))}catch(e){}}
+let chainKey='';
+function drawChain(){const reach=seenTier();chainKey=themeId+reach+'/'+maxTier;
  if(!$('chain').children.length)$('chain').innerHTML=T.map(()=>`<canvas width="64" height="64"></canvas>`).join('');
- [...$('chain').children].forEach((c,i)=>{const sz=13+i*1.75;c.title=i<=reach?T[i].n:'???';c.classList.toggle('now',i===maxTier&&maxTier>0);
-  if(i<=reach)mini(c,i,sz);else{const g=c.getContext('2d');g.clearRect(0,0,64,64);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(32,32,sz,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=2;g.setLineDash([3,4]);g.stroke();g.setLineDash([]);g.fillStyle='rgba(255,255,255,.55)';g.font='bold 20px Jua,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',32,33)}});chainMax=reach}
+ [...$('chain').children].forEach((c,i)=>{const sz=13+i*1.75;c.title=i<=reach?T[i].n:'???';c.classList.toggle('now',i===maxTier&&maxTier>0&&i<=reach);
+  if(i<=reach)mini(c,i,sz);else{const g=c.getContext('2d');g.clearRect(0,0,64,64);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(32,32,sz,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=2;g.setLineDash([3,4]);g.stroke();g.setLineDash([]);g.fillStyle='rgba(255,255,255,.55)';g.font='bold 20px Jua,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',32,33)}})}
 // 다른 테마 색으로 잠깐 바꿔 그리기 (테마 카드 미리보기용)
 function withTheme(id,fn){const sid=themeId,sth=th,sc=T.map(d=>d.c);themeId=id;th=THEMES[id];T.forEach((d,i)=>d.c=th.tiers[i][1]);try{fn()}finally{themeId=sid;th=sth;T.forEach((d,i)=>d.c=sc[i])}}
 function sheetCard(c,id){const g=c.getContext('2d'),w=c.width,h=c.height;g.clearRect(0,0,w,h);
