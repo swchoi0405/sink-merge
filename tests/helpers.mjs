@@ -1,6 +1,7 @@
 // 공용 테스트 도우미: Playwright로 게임 HTML을 열고 window.__game 훅으로 조작한다.
 // - GAME_FILE 환경변수: 테스트할 HTML (기본 ./index.html)
-// - CDN의 matter.js는 node_modules 사본으로, 웹폰트는 빈 응답으로 바꿔 오프라인에서도 같게 돈다.
+// - 게임 HTML이 있는 폴더의 파일(src/*.js 등)을 그대로 내준다. CDN의 matter.js는 vendor 사본으로,
+//   웹폰트는 빈 응답으로 바꿔 오프라인에서도 같게 돈다.
 // - Math.random을 seed로 고정해 같은 입력이면 같은 판이 나온다.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -9,15 +10,17 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GAME_FILE = path.resolve(root, process.env.GAME_FILE || 'index.html');
-export const hasGame = fs.existsSync(GAME_FILE);
-const MATTER = fs.readFileSync(path.join(root, 'node_modules/matter-js/build/matter.min.js'));
-// CJS require는 NODE_PATH(전역 설치)도 찾는다
-const { chromium } = createRequire(import.meta.url)('playwright');
+const GAME_DIR = path.dirname(GAME_FILE);
+const MATTER = fs.readFileSync(path.join(root, 'vendor/matter.min.js'));
+let pw = null;
+try { pw = createRequire(import.meta.url)('playwright'); } catch { console.log('# playwright 없음: 브라우저 테스트 건너뜀 (npm install)'); }
+export const hasGame = !!pw && fs.existsSync(GAME_FILE);
+const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 export const ORIGIN = 'http://game.test';
 
 let browser;
 export async function getBrowser() {
-  browser ??= await chromium.launch({ args: ['--enable-precise-memory-info', '--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required'] });
+  browser ??= await pw.chromium.launch({ args: ['--enable-precise-memory-info', '--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required'] });
   return browser;
 }
 export async function closeBrowser() { await browser?.close(); browser = undefined; }
@@ -39,7 +42,12 @@ export async function openGame(opts = {}) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await ctx.route('**/*', route => {
     const u = route.request().url();
-    if (u.startsWith(ORIGIN + '/')) return route.fulfill({ body: fs.readFileSync(GAME_FILE), contentType: 'text/html' });
+    if (u.startsWith(ORIGIN + '/')) {
+      const rel = decodeURIComponent(new URL(u).pathname).replace(/^\/+/, '') || 'index.html';
+      const f = rel === 'index.html' ? GAME_FILE : path.join(GAME_DIR, rel);
+      if (!f.startsWith(GAME_DIR) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+      return route.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream' });
+    }
     if (/matter(\.min)?\.js/.test(u)) return route.fulfill({ body: MATTER, contentType: 'application/javascript' });
     if (/fonts\.(googleapis|gstatic)/.test(u)) return route.fulfill({ body: '', contentType: 'text/css' });
     return route.abort();

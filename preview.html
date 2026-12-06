@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>기기별 미리보기</title>
+<style>
+/* VOICE: 작업대 위에 폰을 늘어놓은 점검표
+   IDEA: 실제 폰 크기(CSS px)의 프레임을 나란히
+   PICTURE: 기기 프레임 자체
+   COLOUR and TYPE: 짙은 작업대, 흰 라벨, system-ui
+   LAYOUT: 위 조절줄, 아래 가로로 흐르는 기기들 */
+:root{color-scheme:dark;--bg:#16181d;--ink:#eef0f4;--sub:#9aa3b2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px max(3vw,14px);background:#0f1115ee;border-bottom:1px solid #2a2e36}
+.bar h1{font-size:17px;margin:0}
+.bar label{display:flex;gap:6px;align-items:center;color:var(--sub)}
+select,button{font:inherit;min-height:40px;border-radius:8px;border:1px solid #3a404c;background:#232731;color:var(--ink);padding:0 10px}
+.note{width:100%;margin:0;font-size:13px;color:var(--sub)}
+.wall{display:flex;flex-wrap:wrap;gap:28px;padding:24px max(3vw,14px);align-items:flex-start}
+.dev{display:flex;flex-direction:column;gap:8px}
+.dev b{font-size:14px}.dev span{color:var(--sub);font-size:12px}
+.frame{border:10px solid #000;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.frame iframe{border:0;display:block;transform-origin:0 0}
+</style></head><body>
+<div class="bar"><h1>기기별 미리보기</h1>
+<label>배율 <select id="sc"><option value=".5">50%</option><option value=".65" selected>65%</option><option value=".8">80%</option><option value="1">100%</option></select></label>
+<label>방향 <select id="ori"><option value="p">세로</option><option value="l">가로</option></select></label>
+<button id="rl" type="button">모두 새로고침</button>
+<p class="note">CSS px 기준 화면이에요. 실제 폰의 상태 표시줄과 제스처 바가 없어서 아래쪽 여백은 실제와 조금 달라요. 삼성 폴더블 크기는 추정치예요.</p></div>
+<div class="wall" id="wall"></div>
+<script>
+{
+const D=[['iPhone 17',402,874],['iPhone Air',420,912],['iPhone 17 Pro Max',440,956],['Galaxy S25',360,780],['Galaxy S25 Ultra',412,891],['3버튼 내비 (안드로이드)',360,780],['Z Flip7 펼침 (추정)',412,1004],['Z Flip7 커버 (추정)',360,380],['Z Fold7 펼침 (추정)',694,848]];
+const wall=document.getElementById('wall'),sc=document.getElementById('sc'),ori=document.getElementById('ori');
+function render(){const k=+sc.value,l=ori.value==='l';
+ wall.innerHTML=D.map(([n,w,h])=>{const W=l?h:w,H=l?w:h;return`<div class="dev"><b>${n}</b><span>${W}×${H}</span><div class="frame" style="width:${W*k+20}px;height:${H*k+20}px"><iframe src="index.html?touch=1" title="${n}" width="${W}" height="${H}" style="transform:scale(${k})"></iframe></div></div>`}).join('')}
+sc.addEventListener('change',render);ori.addEventListener('change',render);
+document.getElementById('rl').addEventListener('click',render);
+render();
+}
+</script></body></html>
