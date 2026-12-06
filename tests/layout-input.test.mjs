@@ -82,3 +82,24 @@ test('창 크기가 바뀌면(회전) 보드가 다시 맞춰지고 입력 좌�
   assert.ok(bs.length === 1 && Math.abs(bs[0].x - W * 0.75) < 25, JSON.stringify(bs));
   await g.close();
 });
+
+test('멀티터치: 두 번째 손가락은 조준을 뺏거나 공을 떨어뜨리지 않는다', opt, async () => {
+  const g = await openGame({ viewport: { width: 360, height: 780 }, touch: true });
+  await place(g.page, []);
+  const { W } = await dims(g.page);
+  const box = await g.page.locator('#c').boundingBox();
+  const at = f => ({ x: box.x + box.width * f, y: box.y + box.height * 0.4 });
+  const cdp = await g.ctx.newCDPSession(g.page);
+  const tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([id, f]) => ({ id, ...at(f) })) });
+  await tp('touchStart', [[1, 0.2]]);              // 첫 손가락: 왼쪽
+  await tp('touchStart', [[1, 0.2], [2, 0.8]]);    // 두 번째 손가락: 오른쪽
+  await tp('touchMove', [[1, 0.2], [2, 0.9]]);
+  await tp('touchEnd', [[2, 0.9]]);                // 두 번째 손가락 뗌 → 떨어지면 안 됨 (CDP touchEnd 는 떼는 점을 넘김)
+  assert.equal((await balls(g.page)).length, 0, '두 번째 손가락을 떼자 떨어짐');
+  await tp('touchMove', [[1, 0.3]]);
+  await tp('touchEnd', [[1, 0.3]]);                 // 첫 손가락 뗌 → 첫 손가락 위치에 떨어짐
+  const bs = await balls(g.page);
+  assert.equal(bs.length, 1);
+  assert.ok(Math.abs(bs[0].x - W * 0.3) < 25, `첫 손가락 위치(${W * 0.3})에 떨어져야 함: ${bs[0].x}`);
+  await g.close();
+});

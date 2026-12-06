@@ -119,3 +119,28 @@ test('게임 도중 페이지를 떠나도 최고 점수가 남는다', opt, asy
   assert.equal(+(await g.page.evaluate(() => localStorage.getItem('sinkrise-best'))), score, '최고 점수가 게임오버 때만 저장됨');
   await g.close();
 });
+
+test('잠금이 거의 끝날 때 누른 탭은 버리지 않고, 풀리자마자 그 자리에 떨어진다', opt, async () => {
+  const g = await openGame();
+  await place(g.page, []);
+  await g.page.evaluate(() => { const G = window.__game; G.setAim(100); G.drop(); });
+  await steps(g.page, 9); // 250ms 잠금 중 150ms 지남 → 100ms 남음
+  await g.page.evaluate(() => { const G = window.__game; G.setAim(320); G.drop(); G.setAim(200); });
+  assert.equal((await balls(g.page)).length, 1, '잠금 중엔 아직 안 떨어짐');
+  await steps(g.page, 8);
+  const bs = await balls(g.page);
+  assert.equal(bs.length, 2, '잠금이 풀리면 예약된 탭이 떨어져야 함');
+  assert.ok(Math.abs(bs[1].x - 320) < 30, `예약한 위치(320)에 떨어져야 함: ${bs[1].x}`);
+  await g.close();
+});
+
+test('다시 하기를 누르면 예약된 탭이 남지 않는다', opt, async () => {
+  const g = await openGame();
+  await place(g.page, []);
+  await g.page.evaluate(() => { const G = window.__game; G.drop(); });
+  await steps(g.page, 10);
+  await g.page.evaluate(() => { const G = window.__game; G.drop(); G.reset(); });
+  await steps(g.page, 20);
+  assert.equal((await balls(g.page)).length, 0);
+  await g.close();
+});
