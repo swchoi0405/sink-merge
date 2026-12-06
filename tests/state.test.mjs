@@ -48,7 +48,8 @@ test('투하 간격: 연타해도 250ms 안에는 하나만 떨어진다', opt, 
 });
 
 test('테마 6종 모두 그려지고 저장되며, 새로고침 뒤 복원된다', opt, async () => {
-  const g = await openGame();
+  // 테마 잠금이 생겨서, 복원 확인은 모든 테마를 연 상태로 한다
+  const g = await openGame({ storage: { 'merge-unlocked': JSON.stringify(['ball', 'sea', 'bread', 'cloud', 'fruit', 'star']) } });
   const ids = await g.page.$$eval('#themes button, [data-t]', bs => [...new Set(bs.map(b => b.dataset.t).filter(Boolean))]);
   assert.ok(ids.length >= 6, `테마 버튼 ${ids.length}개`);
   await place(g.page, [[0, 100, 500], [3, 200, 500], [7, 320, 450], [10, 210, 200]]);

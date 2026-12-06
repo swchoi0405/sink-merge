@@ -41,3 +41,6 @@ const MUS={sea:{root:51,bpm:84,prog:[[0,4,7],[9,12,16],[5,9,12],[7,11,14]],style
  bread:{root:53,bpm:74,prog:[[0,4,7,11],[9,12,16,19],[2,5,9,12],[7,11,14,17]],style:'warm'},
  ball:{root:57,bpm:124,prog:[[0,4,7],[9,12,16],[5,9,12],[7,11,14]],style:'bouncy'},
  fruit:{root:48,bpm:112,prog:[[0,4,7],[7,11,14],[9,12,16],[5,9,12]],style:'fresh'}};
+// 테마 진행: 쉬운 테마를 깨야 다음 테마가 열린다 (봇 측정 순서: 공 > 심해 > 빵 > 하늘 > 과일 > 별)
+// 깨기 = 11번째 아이템(인덱스 10) 만들기 또는 목표 점수 넘기기. 목표 점수는 11번째를 만들 때 점수 수준(봇 측정 약 5,500~9,900)에서 어려울수록 높게
+const PROGRESS={order:['ball','sea','bread','cloud','fruit','star'],goalTier:10,target:{ball:6000,sea:7000,bread:8000,cloud:9000,fruit:10500,star:12000}};
