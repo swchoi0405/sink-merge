@@ -1,5 +1,5 @@
 {
-const {Engine,Bodies,Body,Composite,Events}=Matter;
+const {Engine,Bodies,Body,Composite,Events,Vertices}=Matter;
 /* ---------- 테마 (skin). 물리값(r, 질량)은 모든 테마가 같음 ---------- */
 const P=(g,x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
 const puffs=(g,r,c,n,k)=>{for(let i=0;i<n;i++){const a=i/n*Math.PI*2;P(g,Math.cos(a)*r*k,Math.sin(a)*r*k,r*.38,c)}};
@@ -81,15 +81,17 @@ function face(g,r,o,mood){// 눈·입·볼터치는 기존 버전 그대로 (작
 // 눈이 원래 없던 단계는 그대로 둔다 (기존 버전 유지)
 const FACE_FILL={};
 function ball(g,t,r,alpha=1,ang=0,mood=''){const d=T[t];g.save();g.globalAlpha=alpha;
- const clear=th.cl[t]!==undefined;
+ const clear=th.cl[t]!==undefined,S=SHAPES[themeId][t],multi=!S.circle&&S.parts.length>1;
+ // 여러 조각(구름·풍선 다발 등)은 외곽선을 먼저 두껍게 긋고 위를 채워서 안쪽 이음선이 안 보이게
+ if(multi&&!clear){g.strokeStyle=shade(d.c,-.5);g.lineWidth=2*Math.max(1.6,r*.065);g.lineJoin='round';shapePath(g,S,r,ang);g.stroke()}
  // 몸통: 유리 느낌 없이 말랑한 무광. 위는 살짝 밝게, 아래는 살짝 어둡게
  const gr=g.createLinearGradient(0,-r,0,r);
  gr.addColorStop(0,shade(d.c,.14));gr.addColorStop(.55,d.c);gr.addColorStop(1,shade(d.c,-.14));
- g.beginPath();g.arc(0,0,r,0,7);
+ shapePath(g,S,r,ang);
  if(clear){g.globalAlpha=alpha*th.cl[t]}
  g.fillStyle=gr;g.fill();g.globalAlpha=alpha;
  faceReq=null;
- g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();g.rotate(ang);
+ g.save();shapePath(g,S,r,ang);g.clip();g.rotate(ang);
  if(themeId!=='sea'){({star:decoStar,bread:decoBread,cloud:decoCloud,fruit:decoFruit,ball:decoBall})[themeId](g,t,r,d.c)}else switch(t){
  case 0:g.fillStyle='rgba(220,235,245,.7)';[[.3,-.2],[-.35,.3],[.1,.45],[-.2,-.45]].forEach(([x,y])=>{g.beginPath();g.arc(x*r,y*r,r*.12,0,7);g.fill()});break;
  case 1:g.strokeStyle='rgba(255,255,255,.45)';g.lineWidth=r*.12;g.beginPath();g.ellipse(0,r*.15,r*.95,r*.35,.2,Math.PI*.1,Math.PI*.9);g.stroke();eyes(g,r);break;
@@ -105,15 +107,15 @@ function ball(g,t,r,alpha=1,ang=0,mood=''){const d=T[t];g.save();g.globalAlpha=a
   for(let i=0;i<6;i++){g.strokeStyle=`hsla(${i*60},90%,70%,.6)`;g.lineWidth=r*.05;g.beginPath();g.arc(0,0,r*.93,i*1.05,i*1.05+.9);g.stroke()}break}}
  g.restore();
  // 공통 음영: 아래쪽만 부드러운 그늘 (반사광·광택 없음)
- g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();
- const sh=g.createRadialGradient(0,-r*.35,r*.55,0,-r*.1,r*1.25);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(20,10,40,.14)');g.fillStyle=sh;g.fillRect(-r,-r,2*r,2*r);
+ g.save();shapePath(g,S,r,ang);g.clip();
+ const sh=g.createRadialGradient(0,-r*.35,r*.55,0,-r*.1,r*1.25);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(20,10,40,.14)');g.fillStyle=sh;g.fillRect(-2*r,-2*r,4*r,4*r);
  g.restore();
  // 얼굴 (항상 똑바로)
  let fr=faceReq;const ff=FACE_FILL[themeId],ov=ff==='skip'?null:(ff||{})[t];
  if(!fr&&ov){fr={s:r*ov[0],dy:ov[1]*r}}
  if(fr){g.save();g.translate(0,fr.dy||0);face(g,fr.s,fr.o,mood==='worry'?'':mood);g.restore()}
  // 외곽선: 테마 공통 두께
- {g.strokeStyle=clear?'rgba(255,255,255,.75)':shade(d.c,-.5);g.lineWidth=Math.max(1.6,r*.065);g.beginPath();g.arc(0,0,r*(1-.032),0,7);g.stroke()}
+ {g.strokeStyle=clear?'rgba(255,255,255,.75)':shade(d.c,-.5);g.lineWidth=Math.max(1.6,r*.065);g.lineJoin='round';if(!multi||clear){shapePath(g,S,r*(1-.032),ang);g.stroke()}}
  g.restore()}
 
 /* ---------- 물리 ---------- */
@@ -123,9 +125,17 @@ const world=engine.world;
 const wallOpt={isStatic:true,friction:.1};
 Composite.add(world,[Bodies.rectangle(W/2,H+40,W+200,80,wallOpt),Bodies.rectangle(-40,H/2-300,80,H*2,wallOpt),Bodies.rectangle(W+40,H/2-300,80,H*2,wallOpt)]);
 let balls=[],simT=0;
-function makeBall(t,x,y){const d=T[t];const b=Bodies.circle(x,y,d.r,{density:.001,restitution:.12,friction:.06,frictionStatic:.15,frictionAir:.01});Body.setMass(b,MASSES[t]);markSeen(t);b.tier=t;b.born=simT;b.pop=0;Composite.add(world,b);balls.push(b);return b}
+// 모양 몸체: 원이면 원, 아니면 볼록 조각들의 합(compound). x,y 는 모양의 기준점(넓이 무게중심)
+function makeBody(t,x,y){const S=SHAPES[themeId][t],r=T[t].r,o={density:.001,restitution:.12,friction:.06,frictionStatic:.15,frictionAir:.01};let b;
+ if(S.circle)b=Bodies.circle(x,y,r,o);else{const ps=S.parts.map(v=>{const vv=v.map(q=>({x:x+q.x*r,y:y+q.y*r}));const c=Vertices.centre(vv);return Bodies.fromVertices(c.x,c.y,[vv],o)});b=ps.length>1?Body.create(Object.assign({parts:ps},o)):ps[0]}
+ b.off={x:b.position.x-x,y:b.position.y-y};Body.setMass(b,MASSES[t]);b.tier=t;return b}
+// 그릴 때 기준점 (몸체 무게중심에서 돌아간 만큼 되돌림)
+function org(b){const c=Math.cos(b.angle),s=Math.sin(b.angle),o=b.off;return{x:b.position.x-(o.x*c-o.y*s),y:b.position.y-(o.x*s+o.y*c)}}
+function makeBall(t,x,y){const b=makeBody(t,x,y);markSeen(t);b.born=simT;b.pop=0;Composite.add(world,b);balls.push(b);return b}
+// 테마를 바꾸면 판 위 아이템도 그 테마 모양으로 바꿔 끼운다 (자리·각도·속도 유지)
+function reshapeAll(){if(typeof world==='undefined')return;balls=balls.map(b=>{const o=org(b),nb=makeBody(b.tier,o.x,o.y);if(b.angle)Body.rotate(nb,b.angle,o);Body.setVelocity(nb,b.velocity);Body.setAngularVelocity(nb,b.angularVelocity);for(const k of['born','pop','merged'])nb[k]=b[k];Composite.remove(world,b);Composite.add(world,nb);return nb})}
 let pairs=[];
-const onPairs=e=>{for(const p of e.pairs){const a=p.bodyA,b=p.bodyB;if(a.tier!==undefined&&a.tier===b.tier)pairs.push([a,b])}};
+const onPairs=e=>{for(const p of e.pairs){const a=p.bodyA.parent,b=p.bodyB.parent;if(a.tier!==undefined&&a.tier===b.tier)pairs.push([a,b])}};
 Events.on(engine,'collisionStart',onPairs);Events.on(engine,'collisionActive',onPairs);
 
 /* ---------- 게임 상태 ---------- */
@@ -214,7 +224,7 @@ function sfxMerge(t){if(!ac||!soundOn||ac.state!=='running')return;(SFX[themeId]
 function sfxDrop(t){if(!ac||!soundOn||ac.state!=='running')return;(SFX[themeId]||SFX.sea).drop(ac.currentTime,Math.pow(2,-(t||0)/14))}
 function setSound(on){soundOn=on;try{localStorage.setItem('merge-sound',on?'on':'off')}catch(e){}$('snd').setAttribute('aria-label',on?'소리 켜짐':'소리 꺼짐');$('snd').setAttribute('aria-pressed',on);
  if(on)audioStart();else if(ac)ac.suspend()}
-function drop(){if(over)return;if(!hold||dropLock>0){if(dropLock>0&&dropLock<=QUEUE_MS)queued=aimX;return}queued=null;const r=T[hold.t].r;const x=Math.max(r+2,Math.min(W-r-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
+function drop(){if(over)return;if(!hold||dropLock>0){if(dropLock>0&&dropLock<=QUEUE_MS)queued=aimX;return}queued=null;const hw=SHAPES[themeId][hold.t].hw*T[hold.t].r;const x=Math.max(hw+2,Math.min(W-hw-2,aimX));makeBall(hold.t,x,DROP_Y);sfxDrop(hold.t);hold=null;dropLock=250;
  if(!started){started=true;$('hint').style.opacity=0}}
 function burst(x,y,t){const c=T[t].c;for(let i=0;i<14;i++){const a=Math.random()*7,s=1+Math.random()*3;fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,l:1,r:2+Math.random()*4,c})}fx.push({x,y,ring:T[t].r,l:1,c:'#fff'})}
 function popText(x,y,p){fx.push({x,y:y-10,txt:'+'+p,l:1})}
@@ -230,7 +240,7 @@ function endGame(){over=true;saveBest();$('best').textContent=best;$('fs').textC
 const STEP=1000/60;
 function step(){if(!over){simT+=STEP;Engine.update(engine,STEP);processMerges();
  if(dropLock>0&&(dropLock-=STEP)<=0&&!hold){newHold();if(queued!==null){const a=aimX;aimX=queued;drop();aimX=a}}
- let danger=false;for(const b of balls){if(simT-b.born>1500&&b.position.y-T[b.tier].r<DANGER){danger=true;break}}
+ let danger=false;for(const b of balls){if(simT-b.born>1500&&b.bounds.min.y<DANGER){danger=true;break}}
  dangerT=danger?dangerT+STEP:Math.max(0,dangerT-STEP*2);if(dangerT>DIFF.dangerMs)endGame()}
  for(const b of balls)if(b.pop>0)b.pop=Math.max(0,b.pop-.06);
  for(const p of fx){p.l-=.025;if(p.txt){p.y-=.8}else if(!p.ring){p.x+=p.vx;p.y+=p.vy;p.vy-=.03}}fx=fx.filter(p=>p.l>0)}
@@ -284,11 +294,11 @@ function draw(now){ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
  ctx.lineCap='round';ctx.setLineDash([1,10]);ctx.strokeStyle=warn&&Math.floor(now/180)%2?'#ff3b30':'rgba(255,80,80,.65)';ctx.lineWidth=warn?5:3.5;ctx.beginPath();ctx.moveTo(6,DANGER);ctx.lineTo(W-6,DANGER);ctx.stroke();ctx.setLineDash([]);
  if(warn){const k=Math.min(1,dangerT/2200);const v=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.75);v.addColorStop(0,'rgba(255,0,0,0)');v.addColorStop(1,`rgba(255,40,40,${.15+.35*k*(.6+.4*Math.sin(now/120))})`);ctx.fillStyle=v;ctx.fillRect(0,0,W,H)}
  // 조준
- if(hold&&!over){const r=T[hold.t].r,x=Math.max(r+2,Math.min(W-r-2,aimX));ctx.strokeStyle=(themeId==='bread'||themeId==='fruit')?'rgba(90,50,20,.45)':'rgba(255,255,255,.55)';ctx.setLineDash([3,7]);ctx.beginPath();ctx.moveTo(x,DROP_Y+r);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([]);ctx.save();ctx.translate(x,DROP_Y+Math.sin(now/260)*2);ball(ctx,hold.t,r);ctx.restore()}
+ if(hold&&!over){const S=SHAPES[themeId][hold.t],r=T[hold.t].r,hw=S.hw*r,x=Math.max(hw+2,Math.min(W-hw-2,aimX));ctx.strokeStyle=(themeId==='bread'||themeId==='fruit')?'rgba(90,50,20,.45)':'rgba(255,255,255,.55)';ctx.setLineDash([3,7]);ctx.beginPath();ctx.moveTo(x,DROP_Y+S.hb*r);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([]);ctx.save();ctx.translate(x,DROP_Y+Math.sin(now/260)*2);ball(ctx,hold.t,r);ctx.restore()}
  // 공
- for(const b of balls){const r=T[b.tier].r*(1+b.pop*.18);const ph=(now/1000+b.id*.73)%4.2;const mood=b.pop>0||simT-b.born<500&&b.born>0&&b.merged?'happy':ph<.13?'blink':(b.position.y-r<DANGER+30&&dangerT>0?'worry':'');
+ for(const b of balls){const r=T[b.tier].r*(1+b.pop*.18);const ph=(now/1000+b.id*.73)%4.2;const mood=b.pop>0||simT-b.born<500&&b.born>0&&b.merged?'happy':ph<.13?'blink':(b.bounds.min.y<DANGER+30&&dangerT>0?'worry':'');
   // 살짝 눌리는 squash: 합쳐진 직후 통통
-  const sq=1+b.pop*.08;ctx.save();ctx.translate(b.position.x,b.position.y);ctx.scale(sq,2-sq);ball(ctx,b.tier,r,1,b.angle,mood);ctx.restore()}
+  const sq=1+b.pop*.08;ctx.save();{const o=org(b);ctx.translate(o.x,o.y)}ctx.scale(sq,2-sq);ball(ctx,b.tier,r,1,b.angle,mood);ctx.restore()}
  // 효과
  for(const p of fx){ctx.globalAlpha=Math.max(0,p.l);if(p.txt){ctx.font='bold 22px Jua,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.35)';ctx.strokeText(p.txt,p.x,p.y);ctx.fillStyle='#fff';ctx.fillText(p.txt,p.x,p.y)}else if(p.ring){ctx.strokeStyle=p.c;ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x,p.y,p.ring*(1.6-p.l*.6),0,7);ctx.stroke()}else{ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.l,0,7);ctx.fill()}}ctx.globalAlpha=1}
 
@@ -308,7 +318,7 @@ $('again').addEventListener('click',reset);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveBest();if(ac&&ac.state==='running')ac.suspend()}else if(soundOn&&ac)audioStart()});
 addEventListener('pagehide',saveBest);
 
-function mini(c,t,size,mood){const g=c.getContext('2d');const s=c.width;g.clearRect(0,0,s,s);g.save();g.translate(s/2,s/2);ball(g,t,size,1,0,mood);g.restore()}
+function mini(c,t,size,mood){const g=c.getContext('2d');const s=c.width;g.clearRect(0,0,s,s);g.save();g.translate(s/2,s/2);ball(g,t,size/Math.max(1,SHAPES[themeId][t].R),1,0,mood);g.restore()}
 function drawNext(){mini($('nx'),next,38)}
 // 진화 사슬: 아직 나오거나 만들어지지 않은 단계는 실루엣으로 숨긴다
 // 테마마다 따로 기억하는 '만들어 본 가장 큰 단계'. 다른 테마에서 깬 단계가 여기서 보이지 않게
@@ -327,7 +337,7 @@ function sheetCard(c,id){const g=c.getContext('2d'),w=c.width,h=c.height;g.clear
  g.save();g.beginPath();g.roundRect(0,0,w,h,20);g.clip();g.scale(w/W,w/W);g.translate(0,-(H-h*W/w)+10);
  withTheme(id,()=>{const real=ctx;ctxSwap(g);try{SCENES[id](performance.now())}finally{ctxSwap(real)}});g.restore();
  withTheme(id,()=>{for(const[t,x,y,s]of[[2,.2,.66,30],[5,.5,.55,44],[8,.82,.62,36]]){g.save();g.translate(x*w,y*h);ball(g,t,s,1,0,t===5?'happy':'');g.restore()}})}
-function setTheme(id){if(!Object.prototype.hasOwnProperty.call(THEMES,id))id='sea';themeId=id;th=THEMES[id];T.forEach((d,i)=>{d.n=th.tiers[i][0];d.c=th.tiers[i][1]});
+function setTheme(id){if(!Object.prototype.hasOwnProperty.call(THEMES,id))id='sea';themeId=id;th=THEMES[id];T.forEach((d,i)=>{d.n=th.tiers[i][0];d.c=th.tiers[i][1]});reshapeAll();
  $('ttl').textContent=th.title;$('ovt').textContent=th.over;document.body.style.backgroundColor=th.bg.page;document.documentElement.style.setProperty('--bg',th.bg.page);document.documentElement.style.setProperty('--card',th.bg.card);
  $('menu').setAttribute('aria-label','테마 바꾸기, 지금 '+th.label);
  for(const b of $('themes').children)b.setAttribute('aria-pressed',b.dataset.t===id);drawChain();drawNext();mini($('ticon'),6,30,'happy');VIG=null;try{localStorage.setItem('merge-theme',id)}catch(e){}}

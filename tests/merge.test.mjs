@@ -59,9 +59,10 @@ test('합쳐진 공이 벽에 붙어 생겨도 상자 밖으로 빠지지 않는
   for (const t of [6, 8, 9]) {
     await place(g.page, [[t, T[t] + 1, H - T[t] - 1], [t, T[t] * 3 - 1, H - T[t] - 1]]);
     await steps(g.page, 180);
-    for (const b of await balls(g.page)) {
-      const r = T[b.t];
-      assert.ok(b.x > r - 6 && b.x < W - r + 6 && b.y < H - r + 6, `tier ${t}: 공이 벽 밖 (${b.x.toFixed(1)}, ${b.y.toFixed(1)})`);
+    // 아이템 모양이 원이 아닐 수 있으므로 몸체 경계 상자로 확인
+    const bb = await g.page.evaluate(() => window.__game.balls.map(b => b.bounds));
+    for (const q of bb) {
+      assert.ok(q.min.x > -6 && q.max.x < W + 6 && q.max.y < H + 6, `tier ${t}: 공이 벽 밖 (${q.min.x.toFixed(1)}~${q.max.x.toFixed(1)}, 바닥 ${q.max.y.toFixed(1)})`);
     }
   }
   await g.close();
