@@ -60,7 +60,7 @@ fruit:[
  {rx:1.3,ry:.85,prof:.75},                         // 레몬: 양 끝 뾰족
  arcP(12,1.2,1.9,.1,.34,false),                      // 바나나: 휜 모양
  [{rx:1.05,ry:.97},{y:-.95,rx:.3,ry:.25,n:3}],     // 석류: 둥근 몸 + 왕관
- [{rx:1,ry:.98,egg:.25},{x:.3,y:-1.02,rx:.3,ry:.13,rot:-.5,c:'#6dbb4f',front:1}], // 복숭아: 위가 뾰족 + 잎
+ [ci(-.28,.05,.8),ci(.28,.05,.8),tearP(.05,0,.76,.3,-.98),{x:-.6,y:.72,rx:.36,ry:.14,rot:.65,c:'#7cc35a',front:1},{x:-.28,y:.9,rx:.3,ry:.12,rot:.15,c:'#7cc35a',front:1},{line:[[.28,-.9],[.16,-.68],[.08,-.45]]}], // 복숭아: 두 쪽 사이 골 + 뾰족한 끝 + 아래 잎
  [ci(0,.3,.8),ci(0,-.42,.52),{y:-1,rx:.07,ry:.2,c:'#7a5230',front:1}], // 배: 아래가 큰 조롱박꼴
  {rx:1.2,ry:.92,j:.06,seed:9,egg:.05},             // 두리안: 가시 타원
  [{rx:1.28,ry:.82,j:.03,seed:11},{y:-.88,rx:.13,ry:.22,c:'#4d8a3a',front:1}]], // 호박: 납작한 몸 + 꼭지
@@ -115,7 +115,7 @@ function inPoly(v,x,y){let c=false;for(let i=0,j=v.length-1;i<v.length;j=i++){co
 // spec → {circle} 또는 {parts:[점목록...], R:가장 먼 점, hw:가로 반폭, hb:아래쪽 길이} (넓이 = π, 무게중심 = 원점)
 function buildShape(spec){
  if(spec==='C'||!spec)return{circle:true,R:1,hw:1,hb:1,top:1};
- const all=Array.isArray(spec)?spec:[spec],specs=all.filter(o=>!o.nophys);let parts=specs.map(shapePart);const deco=all.filter(o=>o.nophys).map(shapePart);
+ const all0=Array.isArray(spec)?spec:[spec],lines0=all0.filter(o=>o.line),all=all0.filter(o=>!o.line),specs=all.filter(o=>!o.nophys);let parts=specs.map(shapePart);const deco=all.filter(o=>o.nophys).map(shapePart);
  // 합집합 넓이·무게중심을 격자 표본으로 계산
  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const v of parts)for(const q of v){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
  const G=120,dx=(x1-x0)/G,dy=(y1-y0)/G;let cnt=0,sx=0,sy=0;
@@ -126,7 +126,8 @@ function buildShape(spec){
  // 색이 따로 있는 조각(c)은 덧붙이(고리·꼭지·잎·바구니 등): front 면 몸 위, 아니면 몸 뒤에 그린다
  const main=[],back=[],front=[];specs.forEach((o,i)=>{if(!o.c)main.push(parts[i]);else(o.front?front:back).push({v:parts[i],c:o.c})});
  all.filter(o=>o.nophys).forEach((o,i)=>back.push({v:decoN[i],c:o.c,flat:1}));
- return{parts,main,back,front,R,hw,hb,top}}
+ const lines=lines0.map(o=>o.line.map(([x,y])=>({x:(x-cx)*k,y:(y-cy)*k}))); // 골·주름 같은 선 (그림만)
+ return{parts,main,back,front,lines,R,hw,hb,top}}
 const SHAPES={};for(const id in SHAPE_SPECS)SHAPES[id]=SHAPE_SPECS[id].map(buildShape);
 // 그리기용 path (단위 모양을 r배, ang만큼 돌려서)
 function shapePath(g,S,r,ang=0,list){g.beginPath();if(S.circle){g.arc(0,0,r,0,7);return}
